@@ -370,7 +370,7 @@ def test_verbose(runner, feeds, respx_mock, cvss_answer):
         logs,
         [
             "IDs from the command line: 2",
-            "Detected the maat format",
+            "Detected the maat input format",
             "Findings from <stdin>: 1",
             f"Looking for the latest snapshot in {default_root()}",
             "No snapshot in the cache: fetching a new one",
