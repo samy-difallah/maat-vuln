@@ -7,11 +7,13 @@ from maat_vuln.engine import (
     fetch_snapshot,
     prioritize,
 )
+from maat_vuln.vex import load_vex
 
 __all__ = [
     "afetch_snapshot",
     "aprioritize",
     "fetch_snapshot",
     "load_findings",
+    "load_vex",
     "prioritize",
 ]

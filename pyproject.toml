@@ -62,6 +62,9 @@ maat = "maat_vuln.adapters.native:ADAPTER"
 osv-scanner = "maat_vuln.adapters.osv_scanner:ADAPTER"
 trivy = "maat_vuln.adapters.trivy:ADAPTER"
 
+[project.entry-points."maat_vuln.vex"]
+openvex = "maat_vuln.vex.openvex:FORMAT"
+
 [project.urls]
 Documentation = "https://maat-vuln.readthedocs.io/"
 Repository = "https://github.com/samy-difallah/maat-vuln"
@@ -165,6 +168,16 @@ forbidden_modules = [
     "maat_vuln.adapters.trivy",
 ]
 ignore_imports = ["maat_vuln.adapters -> maat_vuln.adapters.*"]
+
+[[tool.importlinter.contracts]]
+name = "Import vex from maat_vuln.vex, not its submodules"
+type = "forbidden"
+source_modules = ["maat_vuln.*", "tests"]
+forbidden_modules = ["maat_vuln.vex.openvex", "maat_vuln.vex.registry"]
+ignore_imports = [
+    "maat_vuln.vex -> maat_vuln.vex.*",
+    "maat_vuln.vex.** -> maat_vuln.vex.*",
+]
 
 [[tool.importlinter.contracts]]
 name = "Import cli from maat_vuln.cli, not its submodules"
