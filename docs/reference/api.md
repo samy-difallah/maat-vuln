@@ -14,6 +14,8 @@ The public API of the `maat_vuln` package, generated from its docstrings. The [P
 
 ::: maat_vuln.load_findings
 
+::: maat_vuln.load_vex
+
 ## Input models
 
 ::: maat_vuln.models.FindingsInput
@@ -56,6 +58,8 @@ The public API of the `maat_vuln` package, generated from its docstrings. The [P
 
 ::: maat_vuln.models.Selection
 
+::: maat_vuln.models.SuppressedBy
+
 ## Snapshots
 
 ::: maat_vuln.snapshot.Snapshot
@@ -77,3 +81,13 @@ The public API of the `maat_vuln` package, generated from its docstrings. The [P
 ::: maat_vuln.adapters.load_adapters
 
 ::: maat_vuln.adapters.FormatError
+
+## VEX
+
+::: maat_vuln.models.VexStatement
+
+::: maat_vuln.vex.VexFormat
+
+::: maat_vuln.vex.load_formats
+
+::: maat_vuln.vex.document_sha256
