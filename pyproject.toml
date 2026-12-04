@@ -24,6 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "httpx>=0.28,<1",
+    "packageurl-python>=0.17",
     "platformdirs>=4.13",
     "pydantic>=2.14",
     "rich>=15.0",
@@ -173,7 +174,11 @@ ignore_imports = ["maat_vuln.adapters -> maat_vuln.adapters.*"]
 name = "Import vex from maat_vuln.vex, not its submodules"
 type = "forbidden"
 source_modules = ["maat_vuln.*", "tests"]
-forbidden_modules = ["maat_vuln.vex.openvex", "maat_vuln.vex.registry"]
+forbidden_modules = [
+    "maat_vuln.vex.matching",
+    "maat_vuln.vex.openvex",
+    "maat_vuln.vex.registry",
+]
 ignore_imports = [
     "maat_vuln.vex -> maat_vuln.vex.*",
     "maat_vuln.vex.** -> maat_vuln.vex.*",
