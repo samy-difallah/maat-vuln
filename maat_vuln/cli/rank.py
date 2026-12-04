@@ -4,7 +4,7 @@ import json
 import logging
 import sys
 from collections.abc import Iterator
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from enum import StrEnum
 from typing import Annotated
 
@@ -18,10 +18,15 @@ from rich.text import Text
 from maat_vuln.adapters import load_findings
 from maat_vuln.cli.common import (
     GREY,
+    LIBRARY_LOGGER,
     PRIORITY_STYLES,
+    STDIN_NAME,
     OutputFormat,
+    VexOption,
     fail_cleanly,
+    library_warnings,
     priority_label,
+    read_vex,
     resolve_snapshot,
 )
 from maat_vuln.engine import prioritize
@@ -38,8 +43,6 @@ from maat_vuln.models import (
 )
 
 ABSENT = "-"
-# Name Click gives the stream it opens for the '-' file argument.
-STDIN_NAME = "<stdin>"
 COLUMNS = (
     "Priority",
     "ID",
@@ -50,13 +53,13 @@ COLUMNS = (
     "CVSS",
     "Rule",
     "Flags",
+    "VEX",
 )
 NUMERIC_COLUMNS = frozenset({"EPSS", "Pctl", "CVSS"})
 COMPONENT_COLUMN = "Component"
+VEX_COLUMN = "VEX"
 WRAPPING_COLUMNS = frozenset({COMPONENT_COLUMN, "Rule", "Flags"})
 
-# The library logs under this logger and never configures handlers.
-LIBRARY_LOGGER = "maat_vuln"
 LOG_STYLE = "grey70"
 
 logger = logging.getLogger(__name__)
@@ -149,12 +152,13 @@ def _select(
 ) -> Report:
     """Keep the decisions of min_priority or above, then the first top.
 
-    The summary still counts every decision; the selection records the
-    criteria given and the number of decisions before selection.
+    Suppressed decisions are left out. The summary still counts every
+    decision; the selection records the criteria given and the number
+    of decisions before selection.
     """
     if min_priority is None and top is None:
         return report
-    decisions = report.decisions
+    decisions = [d for d in report.decisions if d.suppressed_by is MISSING]
     criteria: dict[str, str | int] = {}
     if min_priority is not None:
         rank = PRIORITIES.index(min_priority)
@@ -198,13 +202,23 @@ def _cell(value: str | None, style: str = "") -> Text:
     return Text(value, style) if value else Text(ABSENT)
 
 
-def _row(decision: Decision, with_component: bool) -> list[Text]:
-    """Render one decision as a table row, coloured by its priority."""
+def _row(
+    decision: Decision, with_component: bool, with_vex: bool
+) -> list[Text]:
+    """Render one decision as a table row, coloured by its priority.
+
+    A suppressed decision is greyed out and shows its VEX status.
+    """
     signals = decision.explanation.signals
     kev = signals.kev
     epss = signals.epss
     cvss = signals.cvss
-    style = PRIORITY_STYLES.get(decision.priority or "", "")
+    suppressed = decision.suppressed_by
+    style = (
+        GREY
+        if suppressed is not MISSING
+        else PRIORITY_STYLES.get(decision.priority or "", "")
+    )
     in_kev = isinstance(kev, KevSignal) and kev.in_kev
     return [
         _cell(priority_label(decision.priority), style),
@@ -229,15 +243,27 @@ def _row(decision: Decision, with_component: bool) -> list[Text]:
         ),
         _cell(decision.rule_id),
         _cell("\n".join(decision.flags), GREY),
+        *(
+            [_cell(None if suppressed is MISSING else suppressed.status)]
+            if with_vex
+            else []
+        ),
     ]
 
 
 def _print_table(report: Report) -> None:
     """Print the decisions as a table, then the summary and snapshot."""
     with_component = any(d.finding_key.component for d in report.decisions)
-    table = _table(
-        *(c for c in COLUMNS if with_component or c != COMPONENT_COLUMN)
-    )
+    with_vex = any(d.suppressed_by is not MISSING for d in report.decisions)
+    left_out = {
+        column
+        for column, shown in (
+            (COMPONENT_COLUMN, with_component),
+            (VEX_COLUMN, with_vex),
+        )
+        if not shown
+    }
+    table = _table(*(c for c in COLUMNS if c not in left_out))
     for column in table.columns:
         if column.header in NUMERIC_COLUMNS:
             column.justify = "right"
@@ -248,7 +274,7 @@ def _print_table(report: Report) -> None:
         else:
             column.no_wrap = True
     for decision in report.decisions:
-        table.add_row(*_row(decision, with_component))
+        table.add_row(*_row(decision, with_component, with_vex))
     summary = Text(" · ").join(
         Text(f"{key} {count}", PRIORITY_STYLES.get(key, ""))
         for key, count in report.summary
@@ -284,6 +310,7 @@ def rank(
             " repeat to combine several.",
         ),
     ] = None,
+    vex_documents: VexOption = None,
     output: Annotated[
         OutputFormat,
         typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
@@ -341,20 +368,32 @@ def rank(
     IDs and --input documents, in any supported formats, are ranked
     together; findings of the same vulnerability and component merge.
     With no IDs and no --input, IDs are read from stdin, one per line.
+    --vex documents suppress the findings they declare not affected or
+    fixed: they keep their priority but come last.
     The latest snapshot is used unless --snapshot or --refresh is given;
     one is fetched when the cache has none, or with --max-age when the
     latest is too old. --min-priority and --top select the decisions
-    shown; the summary counts them all.
+    shown, suppressed ones left out; the summary counts them all.
     """
     if quiet and verbose:
         raise typer.BadParameter(
             "cannot be combined with --verbose", param_hint="'--quiet'"
         )
+    documents = documents or []
+    vex_documents = vex_documents or []
+    if STDIN_NAME in [d.name for d in documents] and STDIN_NAME in [
+        d.name for d in vex_documents
+    ]:
+        raise typer.BadParameter(
+            "'-' (stdin) cannot be given to both --input and --vex",
+            param_hint="--vex",
+        )
     with (
-        _verbose_steps() if verbose else nullcontext(),
+        _verbose_steps() if verbose else library_warnings(quiet),
         fail_cleanly(quiet),
     ):
-        findings = _read_findings(ids or [], documents or [])
+        findings = _read_findings(ids or [], documents)
+        statements = read_vex(vex_documents)
         report = _select(
             prioritize(
                 findings,
@@ -362,6 +401,7 @@ def rank(
                     ctx, snapshot_id, refresh, max_age, quiet, verbose
                 ),
                 concurrency,
+                statements,
             ),
             min_priority,
             top,
