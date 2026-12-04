@@ -78,7 +78,7 @@ def test_table(runner, snapshot, respx_mock, cvss_answer):
     # No finding has a component: the column is left out.
     assert "Component" not in result.stdout
     summary = lines.index(
-        "CRITICAL 0 · HIGH 1 · MEDIUM 0 · LOW 0 · unscored 1"
+        "CRITICAL 0 · HIGH 1 · MEDIUM 0 · LOW 0 · unscored 1 · suppressed 0"
     )
     assert lines[summary + 2] == f"snapshot {snapshot.manifest.snapshot_id}"
     assert "decisions shown" not in result.stdout
@@ -609,6 +609,7 @@ def test_selection(
         "MEDIUM": 0,
         "LOW": 0,
         "unscored": 1,
+        "suppressed": 0,
     }
 
 
@@ -626,7 +627,7 @@ def test_selection_table(runner, snapshot, respx_mock, cvss_answer):
     lines = result.stdout.splitlines()
     shown = lines.index("1 of 3 decisions shown")
     assert lines[shown + 2] == (
-        "CRITICAL 1 · HIGH 1 · MEDIUM 0 · LOW 0 · unscored 1"
+        "CRITICAL 1 · HIGH 1 · MEDIUM 0 · LOW 0 · unscored 1 · suppressed 0"
     )
 
 

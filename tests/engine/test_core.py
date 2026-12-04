@@ -139,6 +139,7 @@ async def test_end_to_end(snapshot, respx_mock):
         "MEDIUM": 0,
         "LOW": 1,
         "unscored": 2,
+        "suppressed": 0,
     }
     snapshot_id = snapshot.manifest.snapshot_id
     assert report.snapshot_id == snapshot_id

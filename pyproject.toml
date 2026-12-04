@@ -112,6 +112,7 @@ forbidden_modules = [
     "maat_vuln.models.input",
     "maat_vuln.models.report",
     "maat_vuln.models.signals",
+    "maat_vuln.models.vex",
 ]
 ignore_imports = [
     "maat_vuln.models -> maat_vuln.models.*",

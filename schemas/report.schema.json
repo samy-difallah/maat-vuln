@@ -125,6 +125,9 @@
         "explanation": {
           "$ref": "#/$defs/Explanation"
         },
+        "suppressed_by": {
+          "$ref": "#/$defs/SuppressedBy"
+        },
         "policy_id": {
           "title": "Policy Id",
           "type": "string"
@@ -411,7 +414,7 @@
     },
     "Summary": {
       "additionalProperties": false,
-      "description": "Number of decisions per priority, ``unscored`` for no priority.",
+      "description": "Number of decisions per priority, ``unscored`` for no priority.\n\nSuppressed decisions are counted under ``suppressed`` only.",
       "properties": {
         "CRITICAL": {
           "minimum": 0,
@@ -437,6 +440,11 @@
           "minimum": 0,
           "title": "Unscored",
           "type": "integer"
+        },
+        "suppressed": {
+          "minimum": 0,
+          "title": "Suppressed",
+          "type": "integer"
         }
       },
       "required": [
@@ -444,9 +452,76 @@
         "HIGH",
         "MEDIUM",
         "LOW",
-        "unscored"
+        "unscored",
+        "suppressed"
       ],
       "title": "Summary",
+      "type": "object"
+    },
+    "SuppressedBy": {
+      "additionalProperties": false,
+      "description": "VEX statement that suppresses a finding, and its document.",
+      "properties": {
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "document_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Document Id"
+        },
+        "document_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Document Sha256",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "not_affected",
+            "fixed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "justification": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Justification"
+        },
+        "impact_statement": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Impact Statement"
+        }
+      },
+      "required": [
+        "format",
+        "document_id",
+        "document_sha256",
+        "status",
+        "justification",
+        "impact_statement"
+      ],
+      "title": "SuppressedBy",
       "type": "object"
     }
   },
@@ -454,7 +529,7 @@
   "description": "Top-level output document: sorted decisions and their summary.",
   "properties": {
     "schema_version": {
-      "default": "0.4.0",
+      "default": "0.5.0",
       "title": "Schema Version",
       "type": "string"
     },
