@@ -1,0 +1,56 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:3f1c9a52-7b0e-4d8a-9c61-2e5b8d4f7a10",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-12T14:00:00Z",
+    "authors": [{"name": "ACME PSIRT"}]
+  },
+  "vulnerabilities": [
+    {
+      "id": "CVE-2022-22965",
+      "references": [
+        {
+          "id": "GHSA-36p3-wjmg-h94x",
+          "source": {"name": "GitHub", "url": "https://github.com/advisories/GHSA-36p3-wjmg-h94x"}
+        }
+      ],
+      "analysis": {
+        "state": "not_affected",
+        "justification": "requires_environment",
+        "detail": "The application runs as a Spring Boot executable jar, not as a WAR deployed on Tomcat.",
+        "firstIssued": "2026-11-12T14:00:00Z",
+        "lastUpdated": "2026-11-12T14:00:00Z"
+      },
+      "affects": [
+        {"ref": "urn:cdx:7521acb2-4dce-4d52-b867-f7f2e76cc597/1#pkg:maven/org.springframework/spring-beans@5.3.17"}
+      ]
+    },
+    {
+      "id": "CVE-2015-7501",
+      "analysis": {
+        "state": "resolved_with_pedigree",
+        "detail": "The build applies the upstream fix of COLLECTIONS-580, which disables the deserialization of InvokerTransformer.",
+        "firstIssued": "2026-11-12T14:00:00Z",
+        "lastUpdated": "2026-11-12T14:00:00Z"
+      },
+      "affects": [
+        {"ref": "urn:cdx:7521acb2-4dce-4d52-b867-f7f2e76cc597/1#pkg:maven/commons-collections/commons-collections@3.2.1"}
+      ]
+    },
+    {
+      "id": "CVE-2021-45046",
+      "analysis": {
+        "state": "exploitable",
+        "response": ["update"],
+        "detail": "Thread Context lookups are enabled in the logging configuration.",
+        "firstIssued": "2026-11-12T14:00:00Z",
+        "lastUpdated": "2026-11-12T14:00:00Z"
+      },
+      "affects": [
+        {"ref": "urn:cdx:7521acb2-4dce-4d52-b867-f7f2e76cc597/1#pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"}
+      ]
+    }
+  ]
+}
