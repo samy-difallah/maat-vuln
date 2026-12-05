@@ -16,7 +16,7 @@ from maat_vuln.feeds import (
     KEV_FILENAME,
     KEV_URL,
 )
-from maat_vuln.models import Finding, Flag
+from maat_vuln.models import Finding, Flag, VexStatement
 from maat_vuln.snapshot import (
     CVSS_CACHE_NAME,
     RawFeed,
@@ -139,12 +139,59 @@ async def test_end_to_end(snapshot, respx_mock):
         "MEDIUM": 0,
         "LOW": 1,
         "unscored": 2,
+        "suppressed": 0,
     }
     snapshot_id = snapshot.manifest.snapshot_id
     assert report.snapshot_id == snapshot_id
     assert {d.snapshot_id for d in report.decisions} == {snapshot_id}
     assert (report.policy.id, report.policy.version) == ("maat-default", 1)
     assert report.maat_version
+
+
+def not_affected(vuln_id, purl):
+    """Build a statement declaring a component not affected."""
+    return VexStatement(
+        format="openvex",
+        document_id="https://example.com/vex",
+        document_sha256="b" * 64,
+        status="not_affected",
+        justification="vulnerable_code_not_in_execute_path",
+        impact_statement=None,
+        vulnerabilities=[vuln_id],
+        products=[purl],
+        timestamp=None,
+    )
+
+
+async def test_vex_suppresses_findings(snapshot):
+    """A suppressed finding keeps its priority, sorts last, counts apart."""
+    other = "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.0"
+    findings = [
+        finding(LOG4SHELL, LOG4J, cvss=[10.0]),
+        finding(LOG4SHELL, other, cvss=[10.0]),
+        finding(DROWN, cvss=[5.9]),
+    ]
+    report = await aprioritize(
+        findings, snapshot, vex=[not_affected(LOG4SHELL, LOG4J)]
+    )
+    assert [
+        (d.finding_key.component, d.priority, d.suppressed_by is MISSING)
+        for d in report.decisions
+    ] == [
+        (other, "HIGH", True),
+        (None, "LOW", True),
+        (LOG4J, "HIGH", False),
+    ]
+    suppressed = report.decisions[-1].suppressed_by
+    assert suppressed.justification == "vulnerable_code_not_in_execute_path"
+    assert report.summary.model_dump() == {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 0,
+        "LOW": 1,
+        "unscored": 0,
+        "suppressed": 1,
+    }
 
 
 async def test_lookups_are_cached(snapshot, respx_mock):
@@ -206,6 +253,16 @@ async def test_missing_feed(tmp_path):
     )
     with pytest.raises(SnapshotError, match="no epss feed"):
         await aprioritize([finding(XZ)], snapshot)
+
+
+def test_prioritize_sync_with_vex(snapshot):
+    """The sync facade passes the VEX statements on."""
+    report = prioritize(
+        [finding(LOG4SHELL, LOG4J, cvss=[10.0])],
+        snapshot,
+        vex=[not_affected(LOG4SHELL, LOG4J)],
+    )
+    assert report.summary.suppressed == 1
 
 
 def test_prioritize_sync(snapshot):

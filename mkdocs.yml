@@ -72,6 +72,7 @@ nav:
   - Guides:
       - Inputs: guides/inputs.md
       - SCA tools: guides/sca-tools.md
+      - VEX: guides/vex.md
       - Configuration: guides/configuration.md
       - Python library: guides/library.md
       - Examples: examples/README.md

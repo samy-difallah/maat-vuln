@@ -84,6 +84,19 @@ findings = [
 
 A document that matches no format, or several, raises `FormatError`, a `ValueError`; an invalid document of a known format raises Pydantic's `ValidationError`. Findings from several documents can simply be concatenated: `prioritize` merges them.
 
+## VEX documents
+
+`load_vex(document)` detects the format of a parsed [VEX](vex.md) document, as `--vex` does, and returns its statements that suppress a finding. `prioritize` and `aprioritize` take them as `vex`:
+
+```python
+from maat_vuln import load_vex
+
+statements = load_vex(json.loads(Path("vex.json").read_text()))
+report = prioritize(findings, snapshot, vex=statements)
+```
+
+A document that matches no VEX format, or several, raises `FormatError`. A product without a package URL is ignored, with a warning logged under the `maat_vuln` logger.
+
 ## Logging
 
 The library never prints. It logs through the standard `logging` module, under the `maat_vuln` logger, and configures no handler: configure one to see what it does.
@@ -139,3 +152,5 @@ acme = "my_package.acme:ADAPTER"
 ```
 
 Once `my_package` is installed, `maat formats` lists `acme`, and `maat rank --input` and `load_findings` read its documents.
+
+VEX formats work the same way, under the `maat_vuln.vex` entry point group: `name`, `detect(document)`, and `parse(document) -> list[VexStatement]`, returning only the `not_affected` and `fixed` statements. `document_sha256(document)`, from `maat_vuln.vex`, gives the hash a statement records. Once installed, `maat rank --vex` and `load_vex` read the format's documents.

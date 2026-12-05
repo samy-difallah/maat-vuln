@@ -7,6 +7,7 @@ from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
+from typing import Annotated
 
 import typer
 from pydantic import ValidationError
@@ -16,13 +17,14 @@ from rich.text import Text
 from maat_vuln.adapters import FormatError
 from maat_vuln.engine import fetch_snapshot
 from maat_vuln.feeds import FetchError
-from maat_vuln.models import PRIORITIES, Priority
+from maat_vuln.models import PRIORITIES, Priority, VexStatement
 from maat_vuln.snapshot import (
     Snapshot,
     SnapshotError,
     latest_snapshot,
     load_snapshot,
 )
+from maat_vuln.vex import load_vex
 
 EXIT_ERROR = 1
 VALUE_ERROR_PREFIX = "Value error, "
@@ -43,7 +45,20 @@ STALE_AFTER_KEY = "maat_vuln.stale_after"
 HOUR = timedelta(hours=1)
 # Name of Click's ParameterSource for a value typed on the command line.
 COMMAND_LINE = "COMMANDLINE"
+# Name Click gives the stream it opens for the '-' file argument.
+STDIN_NAME = "<stdin>"
+# The library logs under this logger and never configures handlers.
+LIBRARY_LOGGER = "maat_vuln"
 logger = logging.getLogger(__name__)
+
+VexOption = Annotated[
+    list[typer.FileText] | None,
+    typer.Option(
+        "--vex",
+        help="VEX document in a supported format, '-' for stdin; repeat"
+        " to combine several.",
+    ),
+]
 
 
 class OutputFormat(StrEnum):
@@ -92,6 +107,54 @@ def fail_cleanly(quiet: bool = False) -> Iterator[None]:
         if not quiet:
             typer.echo(f"Error: {message(error)}", err=True)
         raise typer.Exit(EXIT_ERROR) from error
+
+
+class _WarningHandler(logging.Handler):
+    """Print each warning of the library on stderr."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Print the record's message after ``Warning:``."""
+        typer.echo(f"Warning: {self.format(record)}", err=True)
+
+
+@contextmanager
+def library_warnings(quiet: bool = False) -> Iterator[None]:
+    """Print the library's warnings on stderr while in the block.
+
+    Args:
+        quiet: Print nothing, not even through Python's last resort
+            handler, which prints warnings no handler takes.
+    """
+    handler = (
+        logging.NullHandler() if quiet else _WarningHandler(logging.WARNING)
+    )
+    library = logging.getLogger(LIBRARY_LOGGER)
+    library.addHandler(handler)
+    try:
+        yield
+    finally:
+        library.removeHandler(handler)
+
+
+def read_vex(documents: list[typer.FileText]) -> list[VexStatement]:
+    """Read the statements of every --vex document, in order.
+
+    Raises:
+        typer.BadParameter: stdin given twice as --vex.
+        JSONDecodeError: a VEX document is not JSON.
+        FormatError: a VEX document is in no supported format.
+        ValidationError: a VEX document is invalid.
+    """
+    if [document.name for document in documents].count(STDIN_NAME) > 1:
+        raise typer.BadParameter(
+            "'-' (stdin) can be given only once", param_hint="--vex"
+        )
+    statements: list[VexStatement] = []
+    for document in documents:
+        found = load_vex(json.loads(document.read()))
+        logger.info("VEX statements from %s: %d", document.name, len(found))
+        statements += found
+    return statements
 
 
 def fetch_with_status(root: Path, status: bool = True) -> Snapshot:

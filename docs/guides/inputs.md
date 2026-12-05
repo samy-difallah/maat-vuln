@@ -25,7 +25,7 @@ The native document lists findings: a vulnerability, optionally in a component, 
 
 ```json
 {
-  "schema_version": "0.4.0",
+  "schema_version": "0.5.0",
   "findings": [
     {
       "id": "CVE-2023-4863"

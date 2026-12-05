@@ -12,9 +12,12 @@ from maat_vuln.cli.common import (
     GREY,
     PRIORITY_STYLES,
     OutputFormat,
+    VexOption,
     fail_cleanly,
+    library_warnings,
     print_fields,
     priority_label,
+    read_vex,
     resolve_snapshot,
     timestamp,
 )
@@ -110,6 +113,25 @@ def _print_decision(decision: Decision, snapshot: Snapshot) -> None:
     )
     if decision.flags:
         verdict.append(("Flags", Text(", ".join(decision.flags), GREY)))
+    suppressed = decision.suppressed_by
+    if suppressed is not MISSING:
+        verdict.append(
+            (
+                "Suppressed",
+                Text(
+                    ", ".join(
+                        part
+                        for part in (
+                            suppressed.status,
+                            suppressed.justification,
+                        )
+                        if part
+                    )
+                ),
+            )
+        )
+        if suppressed.impact_statement:
+            verdict.append(("Impact", Text(suppressed.impact_statement)))
     rule = [
         ("Rule", Text(decision.rule_id)),
         ("Condition", Text(explanation.rule)),
@@ -148,6 +170,23 @@ def _print_decision(decision: Decision, snapshot: Snapshot) -> None:
             provenance.append(
                 (f"{label} source", Text(_feed_source(snapshot, feed)))
             )
+    if suppressed is not MISSING:
+        provenance.append(
+            (
+                "VEX source",
+                Text(
+                    ", ".join(
+                        part
+                        for part in (
+                            suppressed.format,
+                            suppressed.document_id,
+                            f"sha256 {suppressed.document_sha256}",
+                        )
+                        if part
+                    )
+                ),
+            )
+        )
     blocks = (verdict, rule, evidence, provenance)
     width = max(len(label) for block in blocks for label, _ in block) + 2
     console = Console()
@@ -166,6 +205,7 @@ def explain(
         str | None,
         typer.Option("--component", help="Package URL of the component."),
     ] = None,
+    vex_documents: VexOption = None,
     output: Annotated[
         OutputFormat,
         typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
@@ -191,15 +231,17 @@ def explain(
 ) -> None:
     """Explain the priority of one vulnerability: rule and signals.
 
+    --vex documents may suppress it, if --component names its purl.
     The latest snapshot is used unless --snapshot or --refresh is given;
     one is fetched when the cache has none, or with --max-age when the
     latest is too old.
     """
     component = Component(purl=purl) if purl else None
-    with fail_cleanly():
+    with library_warnings(), fail_cleanly():
         finding = Finding(id=vuln_id, component=component)
+        statements = read_vex(vex_documents or [])
         snapshot = resolve_snapshot(ctx, snapshot_id, refresh, max_age)
-        decision = prioritize([finding], snapshot).decisions[0]
+        decision = prioritize([finding], snapshot, vex=statements).decisions[0]
     if output is OutputFormat.JSON:
         typer.echo(decision.model_dump_json(indent=2))
     else:

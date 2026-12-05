@@ -15,7 +15,6 @@ from maat_vuln.models.finding import (
 from maat_vuln.models.input import SCHEMA_VERSION, FindingsInput
 from maat_vuln.models.report import (
     PRIORITIES,
-    SHA256_PATTERN,
     Decision,
     Explanation,
     Flag,
@@ -25,9 +24,9 @@ from maat_vuln.models.report import (
     Selection,
     SnapshotId,
     Summary,
-    UtcDatetime,
 )
 from maat_vuln.models.signals import (
+    SHA256_PATTERN,
     CvssSignal,
     CvssValue,
     EpssSignal,
@@ -35,7 +34,9 @@ from maat_vuln.models.signals import (
     OutputModel,
     Probability,
     Signals,
+    UtcDatetime,
 )
+from maat_vuln.models.vex import SuppressedBy, VexStatement, VexStatus
 
 __all__ = [
     "CVE_PATTERN",
@@ -66,7 +67,10 @@ __all__ = [
     "Signals",
     "SnapshotId",
     "Summary",
+    "SuppressedBy",
     "UtcDatetime",
+    "VexStatement",
+    "VexStatus",
     "VulnId",
     "merge_findings",
 ]

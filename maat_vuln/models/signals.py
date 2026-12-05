@@ -4,14 +4,27 @@ A field left at ``MISSING`` was not computed and is dropped on dump; a
 ``None`` field was looked up without result and is dumped as ``null``.
 """
 
-from datetime import date
+from datetime import UTC, date
 from typing import Annotated, Literal
 
-from pydantic import MISSING, BaseModel, ConfigDict, Field
+from pydantic import (
+    MISSING,
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+)
 
 from maat_vuln.models.finding import CvssScore, CvssVersion
 
 Probability = Annotated[float, Field(ge=0, le=1)]
+
+SHA256_PATTERN = r"^[0-9a-f]{64}$"
+
+UtcDatetime = Annotated[
+    AwareDatetime, AfterValidator(lambda value: value.astimezone(UTC))
+]
 
 
 class OutputModel(BaseModel):

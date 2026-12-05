@@ -13,13 +13,13 @@ General rules:
 
 ```json
 {
-  "schema_version": "0.4.0",
+  "schema_version": "0.5.0",
   "generated_at": "2026-11-19T20:58:30.596492Z",
   "maat_version": "0.3.4",
   "policy": {"id": "maat-default", "version": 1},
   "snapshot_id": "806c87fc259d5cad70b977820d298c26847346dcc6a0819a6de56794a19f9979",
   "decisions": [],
-  "summary": {"CRITICAL": 1, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "unscored": 0}
+  "summary": {"CRITICAL": 1, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "unscored": 0, "suppressed": 0}
 }
 ```
 
@@ -31,7 +31,7 @@ General rules:
 | `policy` | `id` and `version` of the policy applied |
 | `snapshot_id` | the [snapshot](../concepts/snapshots.md) the signals come from |
 | `decisions` | one decision per finding, in the [sort order](../concepts/policy.md#sort-order) of the policy |
-| `summary` | number of decisions per priority; every key is always present, and every decision is counted, selected or not |
+| `summary` | number of decisions per priority, `unscored` for those without one, `suppressed` for those a VEX statement suppresses, which the other counts leave out; every key is always present, and every decision is counted, selected or not |
 | `selection` | only when `--min-priority` or `--top` left decisions out: `min_priority` and `top` as given (each absent when not given), and `total`, the number of decisions before selection |
 
 ## Decision
@@ -95,6 +95,7 @@ General rules:
 | `explanation.rule` | the condition of the rule, as text |
 | `explanation.thresholds` | the thresholds the rule compared, keyed by constant name, such as `{"EPSS_LIKELY": 0.1}` |
 | `explanation.signals` | the signals used: `kev`, `epss` and `cvss`, as described below |
+| `suppressed_by` | the VEX statement that suppresses the finding, as described below; absent when none does |
 | `policy_id`, `policy_version` | the policy applied |
 | `snapshot_id` | the snapshot the signals come from |
 
@@ -111,3 +112,28 @@ General rules:
 | `cvss.selected` | the value the policy used, one of `values` |
 
 `epss` and `cvss` are `null` when the vulnerability has no EPSS score or no CVSS. `kev`, `epss` and `cvss` are absent when they could not be computed: all three for an ID that is not a CVE, `cvss` alone when its lookup failed.
+
+## Suppression
+
+A decision suppressed by a [VEX](../guides/vex.md) statement keeps the priority, rule, flags and explanation the policy gives it, and carries the statement in `suppressed_by`:
+
+```json
+{
+  "format": "openvex",
+  "document_id": "https://example.com/vex/2026-001",
+  "document_sha256": "9d88130413effc664c6ba489631af1e02c3c7b4ad7c1e6d079b5d3ff6973c85e",
+  "status": "not_affected",
+  "justification": "vulnerable_code_not_in_execute_path",
+  "impact_statement": "JNDI lookups are disabled."
+}
+```
+
+| Field | Content |
+|---|---|
+| `format` | the VEX format of the document, such as `openvex` |
+| `document_id` | the ID of the document: OpenVEX `@id` |
+| `document_sha256` | SHA-256 of the document as canonical JSON (sorted keys, no whitespace, UTF-8), so it does not depend on indentation |
+| `status` | `not_affected` or `fixed` |
+| `justification`, `impact_statement` | as the document words them |
+
+A field the document does not give is `null`.

@@ -78,10 +78,10 @@ def test_rank_keys(runner, snapshot, config, monkeypatch):
     """``concurrency`` and ``min_priority`` set those options of rank."""
     seen = []
 
-    def spy(findings, snapshot, concurrency):
+    def spy(findings, snapshot, concurrency, vex):
         """Record the concurrency the CLI passes."""
         seen.append(concurrency)
-        return prioritize(findings, snapshot, concurrency)
+        return prioritize(findings, snapshot, concurrency, vex)
 
     monkeypatch.setattr("maat_vuln.cli.rank.prioritize", spy)
     config('format = "json"\nconcurrency = 3\nmin_priority = "CRITICAL"\n')

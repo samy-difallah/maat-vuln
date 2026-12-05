@@ -208,13 +208,14 @@ def decide(finding: Finding, signals: Signals, snapshot_id: str) -> Decision:
 
 def _sort_key(
     decision: Decision,
-) -> tuple[int, float, float, str, bool, str]:
-    """Priority, then EPSS and CVSS descending, then finding key."""
+) -> tuple[bool, int, float, float, str, bool, str]:
+    """Suppressed last, priority, EPSS and CVSS descending, finding key."""
     signals = decision.explanation.signals
     epss = _epss(signals)
     cvss = _cvss(signals)
     key = decision.finding_key
     return (
+        decision.suppressed_by is not MISSING,
         (
             PRIORITIES.index(decision.priority)
             if decision.priority
