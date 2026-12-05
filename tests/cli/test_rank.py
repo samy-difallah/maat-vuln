@@ -705,6 +705,34 @@ def test_vex_json(runner, snapshot, vex_files):
     assert report["summary"]["suppressed"] == 1
 
 
+def test_vex_cyclonedx(runner, snapshot, vex_files, tmp_path):
+    """A CycloneDX analysis suppresses the component a BOM-Link names."""
+    findings, _ = vex_files
+    vex = tmp_path / "cyclonedx.json"
+    vex.write_text(
+        json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "vulnerabilities": [
+                    {
+                        "id": XZ,
+                        "analysis": {"state": "resolved"},
+                        "affects": [{"ref": f"urn:cdx:x/1#{PURL}"}],
+                    }
+                ],
+            }
+        )
+    )
+    result = runner.invoke(
+        app,
+        ["rank", "--format", "json", "--input", findings, "--vex", str(vex)],
+    )
+    last = json.loads(result.stdout)["decisions"][-1]
+    assert last["finding_key"]["id"] == XZ
+    assert last["suppressed_by"]["format"] == "cyclonedx"
+    assert last["suppressed_by"]["status"] == "fixed"
+
+
 def test_vex_table(runner, snapshot, vex_files):
     """The VEX column shows the status of suppressed decisions."""
     findings, vex = vex_files
@@ -773,7 +801,7 @@ def test_vex_unrecognized(runner, snapshot, tmp_path):
     result = runner.invoke(app, ["rank", IN_KEV, "--vex", str(path)])
     assert result.exit_code == 1
     assert result.stderr == (
-        "Error: unrecognized VEX format, supported: openvex\n"
+        "Error: unrecognized VEX format, supported: cyclonedx, openvex\n"
     )
 
 

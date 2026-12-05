@@ -64,6 +64,7 @@ osv-scanner = "maat_vuln.adapters.osv_scanner:ADAPTER"
 trivy = "maat_vuln.adapters.trivy:ADAPTER"
 
 [project.entry-points."maat_vuln.vex"]
+cyclonedx = "maat_vuln.vex.cyclonedx:FORMAT"
 openvex = "maat_vuln.vex.openvex:FORMAT"
 
 [project.urls]
@@ -175,6 +176,7 @@ name = "Import vex from maat_vuln.vex, not its submodules"
 type = "forbidden"
 source_modules = ["maat_vuln.*", "tests"]
 forbidden_modules = [
+    "maat_vuln.vex.cyclonedx",
     "maat_vuln.vex.matching",
     "maat_vuln.vex.openvex",
     "maat_vuln.vex.registry",
