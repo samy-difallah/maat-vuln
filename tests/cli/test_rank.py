@@ -733,6 +733,60 @@ def test_vex_cyclonedx(runner, snapshot, vex_files, tmp_path):
     assert last["suppressed_by"]["status"] == "fixed"
 
 
+def test_vex_csaf(runner, snapshot, vex_files, tmp_path):
+    """A CSAF status suppresses the component a relationship names."""
+    findings, _ = vex_files
+    vex = tmp_path / "csaf.json"
+    vex.write_text(
+        json.dumps(
+            {
+                "document": {
+                    "csaf_version": "2.0",
+                    "tracking": {
+                        "id": "VEX-1",
+                        "current_release_date": "2024-01-01T00:00:00Z",
+                    },
+                },
+                "product_tree": {
+                    "full_product_names": [
+                        {
+                            "product_id": "xz",
+                            "product_identification_helper": {"purl": PURL},
+                        }
+                    ],
+                    "relationships": [
+                        {
+                            "product_reference": "xz",
+                            "full_product_name": {"product_id": "os:xz"},
+                        }
+                    ],
+                },
+                "vulnerabilities": [
+                    {
+                        "cve": XZ,
+                        "product_status": {"known_not_affected": ["os:xz"]},
+                        "flags": [
+                            {
+                                "label": "component_not_present",
+                                "product_ids": ["os:xz"],
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+    )
+    result = runner.invoke(
+        app,
+        ["rank", "--format", "json", "--input", findings, "--vex", str(vex)],
+    )
+    last = json.loads(result.stdout)["decisions"][-1]
+    assert last["finding_key"]["id"] == XZ
+    assert last["suppressed_by"]["format"] == "csaf"
+    assert last["suppressed_by"]["document_id"] == "VEX-1"
+    assert last["suppressed_by"]["justification"] == "component_not_present"
+
+
 def test_vex_table(runner, snapshot, vex_files):
     """The VEX column shows the status of suppressed decisions."""
     findings, vex = vex_files
@@ -801,7 +855,7 @@ def test_vex_unrecognized(runner, snapshot, tmp_path):
     result = runner.invoke(app, ["rank", IN_KEV, "--vex", str(path)])
     assert result.exit_code == 1
     assert result.stderr == (
-        "Error: unrecognized VEX format, supported: cyclonedx, openvex\n"
+        "Error: unrecognized VEX format, supported: csaf, cyclonedx, openvex\n"
     )
 
 

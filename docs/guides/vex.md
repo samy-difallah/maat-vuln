@@ -18,10 +18,11 @@ A suppressed finding is not dropped: the policy still gives it its priority, rul
 
 | Format | Documents |
 |---|---|
+| `csaf` | [CSAF](https://docs.oasis-open.org/csaf/csaf/v2.0/os/csaf-v2.0-os.html) 2.0 documents of every profile, not only `csaf_vex`: the `product_status` of each vulnerability |
 | `cyclonedx` | [CycloneDX](https://cyclonedx.org/capabilities/vex/) VEX, JSON, spec 1.4 to 1.6: the `analysis` of each vulnerability of a BOM |
 | `openvex` | [OpenVEX](https://github.com/openvex/spec) documents, spec v0.2.0 |
 
-Maat recognizes CycloneDX from its `bomFormat`, and OpenVEX from its `@context`, under `https://openvex.dev/ns`. A document in no supported format is an error listing the supported ones. Only JSON is read. `--vex` can be repeated, with documents in any supported format; `-` reads one from stdin, and not together with `--input -`.
+Maat recognizes CSAF from its `document.csaf_version` (CSAF 2.1 is not read), CycloneDX from its `bomFormat`, and OpenVEX from its `@context`, under `https://openvex.dev/ns`. A document in no supported format is an error listing the supported ones. Only JSON is read. `--vex` can be repeated, with documents in any supported format; `-` reads one from stdin, and not together with `--input -`.
 
 ## What is read
 
@@ -29,10 +30,18 @@ Only the statements that suppress a finding are kept, under their OpenVEX status
 
 | Format | `not_affected` | `fixed` |
 |---|---|---|
+| CSAF (`product_status`) | `known_not_affected` | `fixed`, `first_fixed` |
 | CycloneDX (`analysis.state`) | `not_affected`, `false_positive` | `resolved`, `resolved_with_pedigree` |
 | OpenVEX | `not_affected` | `fixed` |
 
-Other statuses (`affected`, `under_investigation`, `exploitable`, `in_triage`) are ignored.
+Other statuses (`affected`, `under_investigation`, `exploitable`, `in_triage`, CSAF `known_affected`, `first_affected`, `last_affected`, `recommended`) are ignored.
+
+### CSAF
+
+- **Vulnerability IDs**: the vulnerability's `cve` and the `text` of each of its `ids`, normalized as finding IDs are (uppercase). A vulnerability with neither is ignored, with a warning on stderr.
+- **Products**: each product ID of the status, looked up in the `product_tree` (`branches`, `full_product_names` and `relationships`) for its `product_identification_helper.purl`. A relationship product without a purl of its own, such as a package as a component of a platform, takes the purl of its `product_reference`. A product without a purl is ignored, with a warning on stderr.
+- **Justification and impact statement**: the `label` of the flag that names the product, directly or through a product group, and the `details` of the `impact` threat that names it, as published.
+- **Timestamp**: the document's `tracking.current_release_date`.
 
 ### CycloneDX
 
