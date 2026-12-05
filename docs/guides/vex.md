@@ -6,6 +6,8 @@ A VEX (Vulnerability Exploitability eXchange) document states, for a vulnerabili
 maat rank --input trivy.json --vex vex.json
 ```
 
+The [examples](../examples/README.md) hold a VEX document in each supported format about a small vulnerable project, to try it on.
+
 A suppressed finding is not dropped: the policy still gives it its priority, rule and flags, so the suppression stays explained and can be challenged. It is set aside instead:
 
 - it comes after every other decision, in the table and in JSON;

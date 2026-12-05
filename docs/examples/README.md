@@ -1,6 +1,6 @@
 # Examples
 
-Real outputs of supported SCA tools, and a native findings document, to try `maat rank` without installing any scanner.
+Real outputs of supported SCA tools, a native findings document and VEX documents in every supported format, to try `maat rank` without installing any scanner.
 
 ## Scanned project
 
@@ -23,6 +23,18 @@ Grype's CycloneDX output names vulnerabilities by their GHSA or Go IDs without a
 
 [findings.json](inputs/findings.json) is a native document as a product security team could write it: a bare CVE ID, a GHSA ID with its CVE alias and CVSS, and findings of a fictional product, `acme-gateway`, with fictional advisory and internal IDs, one of them without any signal.
 
+## VEX documents
+
+The [vex/](vex/) documents are written by hand, as the fictional ACME product security team could publish them about the scanned project, one per supported VEX format. They are valid against the official schema of their format.
+
+| File | Format | Statements |
+|---|---|---|
+| [openvex.json](vex/openvex.json) | `openvex` | HTTP/2 Rapid Reset (CVE-2023-44487, versionless purl) and GO-2023-2102 (through its CVE alias) not affected in golang.org/x/net, CVE-2020-26160 not affected in jwt-go; Log4Shell affected, which suppresses nothing |
+| [cyclonedx.json](vex/cyclonedx.json) | `cyclonedx` | Spring4Shell (CVE-2022-22965) not affected, CVE-2015-7501 resolved with pedigree in commons-collections; CVE-2021-45046 exploitable, which suppresses nothing. Components are BOM-Links to [trivy-cyclonedx.json](inputs/trivy-cyclonedx.json) |
+| [csaf.json](vex/csaf.json) | `csaf` | CVE-2023-4863 not affected in Pillow, CVE-2024-23334 not affected in aiohttp, both as components of ACME Gateway 4.2.0; CVE-2024-30251 known affected, which suppresses nothing |
+
+A statement also suppresses the findings that name its vulnerability by an alias: the GHSA IDs of the OpenVEX and CycloneDX documents match the findings of Grype's CycloneDX output. The bare CVE-2023-4863 of [findings.json](inputs/findings.json) is never suppressed: it has no component purl to match.
+
 ## Usage
 
 Rank one document; the format is detected:
@@ -37,8 +49,14 @@ Combine several documents, in any formats: findings of the same vulnerability an
 maat rank --input inputs/trivy.json --input inputs/grype.json --input inputs/osv-scanner.json --input inputs/findings.json
 ```
 
+Suppress the findings the VEX documents declare not affected or fixed: they keep their priority, and are listed last.
+
+```sh
+maat rank --input inputs/trivy.json --vex vex/openvex.json --vex vex/cyclonedx.json --vex vex/csaf.json
+```
+
 The priorities depend on the feed snapshot used: run `maat snapshot show` to see which one.
 
 ## Tests
 
-`tests/examples/` runs `maat rank` on these files offline, against feed samples trimmed to their CVEs. When the examples change, update the tests in the same commit.
+`tests/examples/` runs `maat rank` on these files offline, with each VEX document, against feed samples trimmed to their CVEs. When the examples change, update the tests in the same commit.
