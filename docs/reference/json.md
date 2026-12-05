@@ -130,8 +130,8 @@ A decision suppressed by a [VEX](../guides/vex.md) statement keeps the priority,
 
 | Field | Content |
 |---|---|
-| `format` | the VEX format of the document, such as `openvex` |
-| `document_id` | the ID of the document: OpenVEX `@id` |
+| `format` | the VEX format of the document: `cyclonedx` or `openvex` |
+| `document_id` | the ID of the document: CycloneDX `serialNumber`, OpenVEX `@id` |
 | `document_sha256` | SHA-256 of the document as canonical JSON (sorted keys, no whitespace, UTF-8), so it does not depend on indentation |
 | `status` | `not_affected` or `fixed` |
 | `justification`, `impact_statement` | as the document words them |
