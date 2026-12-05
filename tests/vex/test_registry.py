@@ -26,9 +26,10 @@ class FakeFormat:
         return []
 
 
-def test_openvex_is_registered():
-    """The package registers OpenVEX through an entry point."""
-    assert "openvex" in [f.name for f in load_formats()]
+def test_builtin_formats_are_registered():
+    """The package registers its formats through entry points."""
+    names = [f.name for f in load_formats()]
+    assert {"cyclonedx", "openvex"} <= set(names)
 
 
 def test_load_vex_openvex(openvex):
@@ -36,10 +37,16 @@ def test_load_vex_openvex(openvex):
     assert [s.status for s in load_vex(openvex)] == ["fixed", "not_affected"]
 
 
+def test_load_vex_cyclonedx(cyclonedx):
+    """A CycloneDX document is detected and parsed."""
+    assert [s.format for s in load_vex(cyclonedx)] == ["cyclonedx"] * 3
+
+
 def test_unrecognized_format():
     """A document no VEX format recognizes names the supported ones."""
     with pytest.raises(
-        FormatError, match="unrecognized VEX format, supported: openvex"
+        FormatError,
+        match="unrecognized VEX format, supported: cyclonedx, openvex",
     ):
         load_vex({"findings": []})
 
