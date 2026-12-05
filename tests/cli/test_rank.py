@@ -762,7 +762,8 @@ def test_vex_stdin_twice(runner, snapshot, args, message):
     """Stdin can feed one document only."""
     result = runner.invoke(app, ["rank", IN_KEV, *args], input="{}")
     assert result.exit_code == EXIT_USAGE
-    assert message in result.stderr
+    # On CI, Typer colours the option names inside the message.
+    assert message in Text.from_ansi(result.stderr).plain
 
 
 def test_vex_unrecognized(runner, snapshot, tmp_path):
