@@ -1,0 +1,133 @@
+{
+  "document": {
+    "category": "csaf_vex",
+    "csaf_version": "2.0",
+    "lang": "en",
+    "title": "HTTP/2 rapid reset",
+    "publisher": {
+      "category": "vendor",
+      "name": "Example Vendor",
+      "namespace": "https://example.com"
+    },
+    "notes": [
+      {"category": "summary", "text": "HTTP/2 rapid reset attack."}
+    ],
+    "tracking": {
+      "id": "EXAMPLE-VEX-2023-44487",
+      "status": "final",
+      "version": "3",
+      "initial_release_date": "2023-10-10T00:00:00+00:00",
+      "current_release_date": "2024-05-01T12:00:00+02:00",
+      "revision_history": [
+        {"date": "2024-05-01T12:00:00+02:00", "number": "3", "summary": "Go modules assessed."}
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "Red Hat",
+        "branches": [
+          {
+            "category": "product_family",
+            "name": "Red Hat Enterprise Linux",
+            "branches": [
+              {
+                "category": "product_name",
+                "name": "Red Hat Enterprise Linux AppStream (v. 8)",
+                "product": {
+                  "name": "Red Hat Enterprise Linux AppStream (v. 8)",
+                  "product_id": "AppStream-8.8.0.Z.MAIN.EUS",
+                  "product_identification_helper": {
+                    "cpe": "cpe:/a:redhat:enterprise_linux:8::appstream"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "category": "product_version",
+            "name": "nghttp2-0:1.33.0-5.el8_8.3.src",
+            "product": {
+              "name": "nghttp2-0:1.33.0-5.el8_8.3.src",
+              "product_id": "nghttp2-0:1.33.0-5.el8_8.3.src",
+              "product_identification_helper": {
+                "purl": "pkg:rpm/redhat/nghttp2@1.33.0-5.el8_8.3?arch=src"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "full_product_names": [
+      {
+        "name": "golang.org/x/net 0.17.0",
+        "product_id": "x-net-0.17.0",
+        "product_identification_helper": {
+          "purl": "pkg:golang/golang.org/x/net@v0.17.0"
+        }
+      },
+      {
+        "name": "google.golang.org/grpc 1.58.3",
+        "product_id": "grpc-1.58.3",
+        "product_identification_helper": {
+          "purl": "pkg:golang/google.golang.org/grpc@v1.58.3"
+        }
+      },
+      {"name": "vendored HTTP/2 server", "product_id": "vendored"},
+      {
+        "name": "netty-codec-http2 4.1.99",
+        "product_id": "netty-4.1.99",
+        "product_identification_helper": {
+          "purl": "pkg:maven/io.netty/netty-codec-http2@4.1.99.Final"
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "category": "default_component_of",
+        "full_product_name": {
+          "name": "nghttp2-0:1.33.0-5.el8_8.3.src as a component of Red Hat Enterprise Linux AppStream (v. 8)",
+          "product_id": "AppStream-8.8.0.Z.MAIN.EUS:nghttp2-0:1.33.0-5.el8_8.3.src"
+        },
+        "product_reference": "nghttp2-0:1.33.0-5.el8_8.3.src",
+        "relates_to_product_reference": "AppStream-8.8.0.Z.MAIN.EUS"
+      }
+    ],
+    "product_groups": [
+      {"group_id": "go-modules", "product_ids": ["x-net-0.17.0", "grpc-1.58.3"]}
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2023-44487",
+      "ids": [{"system_name": "GitHub", "text": "GHSA-qppj-fm5r-hxr3"}],
+      "product_status": {
+        "fixed": ["AppStream-8.8.0.Z.MAIN.EUS:nghttp2-0:1.33.0-5.el8_8.3.src"],
+        "known_not_affected": ["x-net-0.17.0", "vendored"],
+        "known_affected": ["netty-4.1.99"]
+      },
+      "flags": [
+        {"label": "vulnerable_code_not_in_execute_path", "group_ids": ["go-modules"]}
+      ],
+      "threats": [
+        {"category": "exploit_status", "details": "Exploited in the wild.", "product_ids": ["x-net-0.17.0"]},
+        {"category": "impact", "details": "The HTTP/2 server is never started.", "product_ids": ["x-net-0.17.0"]}
+      ],
+      "remediations": [
+        {"category": "vendor_fix", "details": "Update netty.", "product_ids": ["netty-4.1.99"]}
+      ]
+    },
+    {
+      "ids": [{"system_name": "GitHub", "text": "GHSA-m425-mq94-257g"}],
+      "product_status": {
+        "first_fixed": ["grpc-1.58.3"],
+        "under_investigation": ["x-net-0.17.0"]
+      }
+    },
+    {
+      "product_status": {"known_not_affected": ["x-net-0.17.0"]}
+    }
+  ]
+}
