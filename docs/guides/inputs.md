@@ -13,6 +13,8 @@ maat rank --input findings.json CVE-2023-4863
 cat findings.json | maat rank --input -
 ```
 
+[VEX](vex.md) documents, given with `--vex`, are not findings: they suppress the findings they declare not affected or fixed.
+
 ## IDs
 
 Any vulnerability ID is accepted: CVE, GHSA, OSV, distribution advisories, internal IDs. IDs are uppercased. An ID that starts with `CVE-` but is not a well-formed CVE ID is an error.
@@ -72,6 +74,8 @@ A decision belongs to a vulnerability in a component. The component is identifie
 4. `name` alone.
 
 A finding without a component is a vulnerability on its own, as with bare IDs.
+
+VEX statements name products by package URL, so only a finding whose component has a `purl` can be [suppressed](vex.md#matching).
 
 ## Merging
 

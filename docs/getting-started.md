@@ -56,8 +56,9 @@ Each row is a decision:
 - **CVSS**: the base score the policy used.
 - **Rule**: the rule of the [policy](concepts/policy.md) that matched. The first rule that matches wins.
 - **Flags**: the signals that were missing. Missing data never lowers a priority; it is flagged instead.
+- **VEX**: shown only when a [VEX](guides/vex.md) statement suppresses a decision, with its status, `not_affected` or `fixed`. Suppressed rows are greyed out.
 
-Rows are sorted by priority, then by EPSS probability, then by CVSS base score. The line below the table counts decisions per priority, and the last one names the snapshot used, so the report can be reproduced.
+Rows are sorted by priority, then by EPSS probability, then by CVSS base score, with suppressed rows last. The line below the table counts decisions per priority, and apart, under `suppressed`, those a VEX statement suppresses. The last line names the snapshot used, so the report can be reproduced.
 
 ## Explain a verdict
 
@@ -93,6 +94,17 @@ maat rank --input trivy.json --input osv-scanner.json
 
 Decisions are then made per vulnerability and component: a vulnerability found in two packages gets two rows. See [SCA tools](guides/sca-tools.md) for each format.
 
+## Suppress what does not affect you
+
+A VEX document states that a vulnerability does not affect a product, or is fixed in it. `--vex` reads one in OpenVEX, CycloneDX VEX or CSAF 2.0, and suppresses the findings it covers, matched on their component's package URL:
+
+```sh
+maat rank --input trivy.json --vex vex.json
+maat explain CVE-2023-44487 --component pkg:golang/golang.org/x/net@v0.7.0 --vex vex.json
+```
+
+A suppressed finding keeps the priority the policy gives it, so the suppression stays explained, but it comes last and is counted apart. `maat explain` shows the statement and the document it comes from. See [VEX](guides/vex.md).
+
 ## Keep what matters
 
 On a large scan, keep only the decisions of a given priority or above, or the first N:
@@ -102,7 +114,7 @@ maat rank --input trivy.json --min-priority HIGH
 maat rank --input trivy.json --top 20
 ```
 
-The summary line still counts every decision.
+Suppressed decisions are left out, and the summary line still counts every decision.
 
 ## Get JSON
 
@@ -116,4 +128,5 @@ maat rank --input trivy.json --format json > report.json
 
 - [Priorities and policy](concepts/policy.md) explains each rule and flag.
 - [Snapshots](concepts/snapshots.md) explains how feeds are cached and refreshed.
+- [VEX](guides/vex.md) details the supported formats and how statements match findings.
 - [Configuration](guides/configuration.md) sets defaults in a `maat.toml` file.

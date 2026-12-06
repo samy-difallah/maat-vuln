@@ -34,5 +34,6 @@ Maat does not find vulnerabilities: it prioritizes the ones a scanner or a secur
 - [Getting started](getting-started.md): install Maat and rank your first vulnerabilities.
 - [Priorities and policy](concepts/policy.md): how a verdict is reached.
 - [SCA tools](guides/sca-tools.md): rank the output of your scanner.
+- [VEX](guides/vex.md): suppress the findings that do not affect your product.
 - [Python library](guides/library.md): use Maat from your own code.
 - [Command line](reference/cli.md): every command and option.

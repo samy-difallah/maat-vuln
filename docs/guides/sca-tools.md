@@ -36,6 +36,8 @@ For every format:
 
 Each vulnerability gives one finding per component it affects, found through the `affects` references. Only CVSS ratings are read (`scoreMethod` `CVSSv2`, `CVSSv3`, `CVSSv31` or `CVSSv4`); OWASP, SSVC and other ratings are ignored. The tool is the one named in the BOM's metadata, `cyclonedx` when it names none.
 
+The `analysis` of a vulnerability, CycloneDX VEX, is not read by `--input`: pass the same file to `--vex` as well (see [VEX](vex.md)).
+
 Grype's CycloneDX output (`-o cyclonedx-json`) names each vulnerability by its GHSA or Go ID with no CVE reference, so its findings get no KEV or EPSS signal: Log4Shell comes out as a `MEDIUM` GHSA instead of a `CRITICAL` CVE. Use Grype's native JSON (`-o json`) instead, which lists the related CVEs.
 
 ### Trivy
