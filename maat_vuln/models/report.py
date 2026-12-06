@@ -1,26 +1,25 @@
 """Output contract: decisions and the report that carries them."""
 
-from datetime import UTC
 from enum import StrEnum
 from typing import Annotated, Literal, get_args
 
-from pydantic import MISSING, AfterValidator, AwareDatetime, Field
+from pydantic import MISSING, Field
 
 from maat_vuln.models.finding import FindingKey, Provenance
 from maat_vuln.models.input import SCHEMA_VERSION
-from maat_vuln.models.signals import OutputModel, Signals
+from maat_vuln.models.signals import (
+    SHA256_PATTERN,
+    OutputModel,
+    Signals,
+    UtcDatetime,
+)
+from maat_vuln.models.vex import SuppressedBy
 
 Priority = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 # Most urgent first: the sort order, and P1-P4 by position.
 PRIORITIES: tuple[Priority, ...] = get_args(Priority)
 
-SHA256_PATTERN = r"^[0-9a-f]{64}$"
-
 SnapshotId = Annotated[str, Field(pattern=SHA256_PATTERN)]
-
-UtcDatetime = Annotated[
-    AwareDatetime, AfterValidator(lambda value: value.astimezone(UTC))
-]
 
 Count = Annotated[int, Field(ge=0)]
 
@@ -54,6 +53,7 @@ class Decision(OutputModel):
     rule_id: str
     flags: list[Flag]
     explanation: Explanation
+    suppressed_by: SuppressedBy | MISSING = MISSING
     policy_id: str
     policy_version: int
     snapshot_id: SnapshotId
@@ -67,13 +67,17 @@ class PolicyRef(OutputModel):
 
 
 class Summary(OutputModel):
-    """Number of decisions per priority, ``unscored`` for no priority."""
+    """Number of decisions per priority, ``unscored`` for no priority.
+
+    Suppressed decisions are counted under ``suppressed`` only.
+    """
 
     CRITICAL: Count
     HIGH: Count
     MEDIUM: Count
     LOW: Count
     unscored: Count
+    suppressed: Count
 
 
 class Selection(OutputModel):

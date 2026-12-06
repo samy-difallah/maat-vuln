@@ -23,7 +23,7 @@ The design (data contract, default policy, roadmap) is the reference for every d
 ## Layout
 
 - Flat layout, no `src/`: the package lives directly at the repo root as `maat_vuln/`.
-- Expected subpackages: `models/` (contract), `feeds/` (KEV, EPSS, CVSS clients), `snapshot/`, `policy/`, `engine/` (entry points, re-exported by `maat_vuln`), `adapters/` (input formats, §7 of the design), `cli/`. Create them progressively, as each feature is implemented — do not pre-create empty subpackages or empty test directories/files.
+- Expected subpackages: `models/` (contract), `feeds/` (KEV, EPSS, CVSS clients), `snapshot/`, `policy/`, `engine/` (entry points, re-exported by `maat_vuln`), `adapters/` (input formats, §7 of the design), `vex/` (VEX formats and matching, §9), `cli/`. Create them progressively, as each feature is implemented — do not pre-create empty subpackages or empty test directories/files.
 - `tests/` mirrors the package structure. No `__init__.py` in `tests/` or its subdirectories. Each test directory has its own `conftest.py` when it needs fixtures.
 - Exception: `tests/examples/` runs `maat rank` end to end, offline, on the files of `docs/examples/`. Known gaps are strict `xfail` tests asserting the expected behavior; a fix removes its marker.
 - Each subpackage's `__init__.py` re-exports its public symbols via `__all__` (e.g. `models/__init__.py` re-exports `Finding`, `Decision`). Code outside that subpackage imports from the subpackage itself (`from maat_vuln.models import Finding`), never by reaching into the submodule directly (`from maat_vuln.models.finding import Finding`). Cross-imports within the same subpackage may use the direct submodule path.

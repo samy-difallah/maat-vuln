@@ -8,7 +8,7 @@ Prioritization from KEV + EPSS + CVSS already exists elsewhere. Maat's value is:
 
 - **Explainability**: every priority comes from a named rule, shown by `explain`.
 - **Reproducibility**: verdicts reference a dated, hashed snapshot of the feeds and a versioned policy.
-- **Manufacturer (PSIRT) focus**: later VEX support, European sources and a CRA signal (see roadmap).
+- **Manufacturer (PSIRT) focus**: VEX support (§9), later European sources and a CRA signal (see roadmap).
 - **Standard quantities only**: rules and sort orders use values published by CISA and FIRST. No invented composite score.
 
 Out of scope: SBOM generation; image/secret/IaC/license scanning; host or network scanners (Nessus, OpenVAS); web UI or multi-user server.
@@ -79,13 +79,13 @@ A snapshot is written to a temporary directory, renamed once complete. Loading o
 | `rule_id` | see §4 |
 | `flags` | list, see §4 |
 | `explanation` | `rule` (condition text), `thresholds` (name → value), `signals` (the Signals object used) |
-| `suppressed_by` | reserved for VEX support (see roadmap); absent until then |
+| `suppressed_by` | the VEX statement that suppresses the finding (§9); absent when none does |
 | `policy_id`, `policy_version` | `maat-default`, `1` |
 | `snapshot_id` | |
 
 ### Report (output)
 
-`schema_version`, `generated_at`, `maat_version`, `policy` (id, version), `snapshot_id`, `decisions` (sorted, §4), `summary` (count per priority, every key always present: `{"CRITICAL", "HIGH", "MEDIUM", "LOW", "unscored"}`), `selection` (only when `rank` kept part of the decisions, §8: `min_priority` and `top` as given, each absent when not given, and `total`, the number of decisions before selection). The summary always counts every decision, selected or not.
+`schema_version`, `generated_at`, `maat_version`, `policy` (id, version), `snapshot_id`, `decisions` (sorted, §4), `summary` (count per priority, every key always present: `{"CRITICAL", "HIGH", "MEDIUM", "LOW", "unscored", "suppressed"}`; the priority and `unscored` counts leave out suppressed decisions, which `suppressed` counts alone, §9), `selection` (only when `rank` kept part of the decisions, §8: `min_priority` and `top` as given, each absent when not given, and `total`, the number of decisions before selection). The summary always counts every decision, selected or not.
 
 ## 4. Default policy `maat-default` v1
 
@@ -110,7 +110,7 @@ Principles:
 - Flags, one per missing signal, listed in this order: `cvss_missing` (no CVSS, for any reason but a failed lookup), `cvss_lookup_failed` (CVSS absent on a CVE pivot, see §6), `epss_missing` (EPSS `null` or absent), `cvss_legacy` (selected CVSS is 2.0), `unresolved_id` (no CVE pivot), `unscored` (no priority).
 - `explanation.thresholds` holds the thresholds of the matched rule, keyed by their constant names (`EPSS_LIKELY`, …).
 
-Sort order of decisions: priority (`CRITICAL` → `LOW`, unscored last), then EPSS probability descending, then selected CVSS base score descending, then finding key ascending.
+Sort order of decisions: suppressed decisions (§9) after all others, then priority (`CRITICAL` → `LOW`, unscored last), then EPSS probability descending, then selected CVSS base score descending, then finding key ascending.
 
 ## 5. Core features
 
@@ -174,12 +174,42 @@ The CLI of §5, completed for daily and scripted use. Every option below is oper
   - `maat snapshot prune --keep N`: deletes every snapshot but the N newest and prints the deleted IDs, one per line.
   - `maat snapshot rm ID...`: deletes the given snapshots and prints their IDs; an unknown ID is an error, and then nothing is deleted.
 - **Formats**: `maat formats` lists the input formats of the installed adapters (§7), one name per line, sorted.
-- **Selection** (`rank`): `--min-priority CRITICAL|HIGH|MEDIUM|LOW` keeps the decisions of that priority or above, unscored ones excluded; `--top N` then keeps the first N decisions in the sort order of §4. `--top` counts decisions, not vulnerabilities, and the cut is exact: it may split the decisions of one vulnerability, and keeps them all without warning when there are N or fewer. Both apply to the table and to JSON: the table states how many decisions it shows out of how many, the Report records the selection (§3).
+- **Selection** (`rank`): `--min-priority CRITICAL|HIGH|MEDIUM|LOW` keeps the decisions of that priority or above, unscored and suppressed (§9) ones excluded; `--top N` then keeps the first N decisions in the sort order of §4. `--top` counts decisions, not vulnerabilities, and the cut is exact: it may split the decisions of one vulnerability, and keeps them all without warning when there are N or fewer. Both apply to the table and to JSON: the table states how many decisions it shows out of how many, the Report records the selection (§3).
 - **Environment variables**: every config key that has a flag can also be set as `MAAT_<KEY>` (`MAAT_CACHE_DIR`, `MAAT_CONCURRENCY`…).
 - **Config file**: `maat.toml`, top-level keys `cache_dir`, `concurrency`, `max_age`, `stale_after`, `format` (default of every command's `--format`) and `min_priority`. A relative `cache_dir` is relative to the directory of the config file; `stale_after` is in hours. An unknown key, a wrong type or invalid TOML is an error, reported even under `rank -q`, since the file is read before the command. There is no command to read or write it.
 - **Precedence**: flag, then `MAAT_*` variable, then config file, then default. The config file is the one given by `--config FILE`, otherwise `./maat.toml` when it exists. `--config` replaces that lookup: only its file is read, and its missing keys fall back to defaults, never to `./maat.toml`; a missing `--config` file is an error.
 
-## 9. Roadmap
+## 9. VEX
+
+A VEX document states, for a vulnerability and a product, whether the product is affected. Maat reads such statements and suppresses the findings they declare not affected or fixed: the policy still decides their priority, so a suppression stays explained and can be challenged.
+
+- **Formats**: OpenVEX (`openvex`, spec v0.2.0), CycloneDX VEX (`cyclonedx`, JSON, spec 1.4 to 1.6) and CSAF (`csaf`, version 2.0). CSAF documents of every profile are read as long as they carry `product_status`, not only `csaf_vex`. CSAF 2.1 is not read until it is an OASIS Standard.
+- **VEX format**: an object with `name`, `detect(document) -> bool` and `parse(document) -> list[VexStatement]`, where `document` is the parsed JSON. Formats are found through the entry-point group `maat_vuln.vex`, one entry point per built-in format pointing to its own module (`maat_vuln.vex.<module>:FORMAT`). Auto-detection works as for adapters (§7), on its own registry: a document must match exactly one format, by its top-level structure (OpenVEX: `@context` under `https://openvex.dev/ns`; CycloneDX: `bomFormat` is `CycloneDX`; CSAF: `document.csaf_version` is `2.0`). VEX formats make no network request.
+- **Statements**: a VexStatement holds the vulnerability IDs (normalized as in §3), the product purls, the status, the justification and impact statement, the timestamp and the document it comes from (format, ID, SHA-256). Only statements that suppress are kept; `affected` and `under_investigation` ones are ignored and not stored.
+- **Statuses**, normalized to OpenVEX names:
+
+| Format | `not_affected` | `fixed` |
+|---|---|---|
+| OpenVEX | `not_affected` | `fixed` |
+| CycloneDX (`analysis.state`) | `not_affected`, `false_positive` | `resolved`, `resolved_with_pedigree` |
+| CSAF (`product_status`) | `known_not_affected` | `fixed`, `first_fixed` |
+
+- **Vulnerability IDs**: OpenVEX `vulnerability.name` and `aliases`; CycloneDX `id` and the `id` of each `references` entry; CSAF `cve` and the `text` of each `ids` entry; a CSAF vulnerability with neither is ignored, with a warning.
+- **Products**: only purls identify products; a product without one is ignored, with a warning.
+  - OpenVEX: for each product of the statement, the purls of its `subcomponents` when it has some, otherwise its own; a purl is read from `identifiers.purl`, otherwise from an `@id` that is a purl. A statement that names no product is ignored, with a warning: OpenVEX documents carry no products of their own to inherit.
+  - CycloneDX: each `affects[].ref`. A ref to a component of the same document resolves to that component's purl; a ref that is itself a purl, or a BOM-Link (`urn:cdx:serial/version#bom-ref`) whose bom-ref part is a purl, resolves to that purl. Tools such as Syft and cdxgen use purls as bom-refs. Any other ref is ignored, with a warning.
+  - CSAF: each product ID of the status, resolved through `product_tree` (`branches`, `full_product_names` and `relationships`) to its `product_identification_helper.purl`; a relationship product without one takes the purl of its `product_reference`, the component, as Red Hat writes its statuses.
+- **Justification and impact statement**, kept as published, without mapping one format's vocabulary to another's: OpenVEX `justification` and `impact_statement`; CycloneDX `analysis.justification` and `analysis.detail`; CSAF the `label` of the flag naming the product (directly or through a product group) and the `details` of the `impact` threat naming it.
+- **Timestamp**: OpenVEX the statement's `last_updated`, otherwise its `timestamp`, otherwise the document's; CycloneDX `analysis.lastUpdated`, otherwise `analysis.firstIssued`, otherwise `metadata.timestamp`; CSAF `document.tracking.current_release_date`.
+- **Matching**: a statement applies to a finding when one of its vulnerability IDs is the finding's pivot or one of its aliases, and one of its purls matches the finding's component purl. Purls are compared in canonical form, qualifiers ignored; a VEX purl without a version matches every version, one with a version only that version. Version ranges are not read. A finding without a component purl is never suppressed.
+- **Conflicts**: when several statements apply to a finding, the last one wins in this order: timestamp ascending, statements without a timestamp first, then input order (documents in the order given, statements in document order).
+- **Suppression**: the finding keeps the priority, rule, flags and explanation the policy gives it (§4, unchanged); the winning statement fills `suppressed_by`: `format`, `document_id` (OpenVEX `@id`, CycloneDX `serialNumber`, CSAF `document.tracking.id`), `document_sha256` (SHA-256 of the document as canonical JSON: sorted keys, no whitespace, UTF-8), `status`, `justification` and `impact_statement`. A field the document does not give is `null`.
+- **Report**: suppressed decisions sort after all others (§4) and the summary counts them under `suppressed` only (§3). `--min-priority` and `--top` exclude them (§8). The table shows them last, marked with their status. `schema_version` becomes `0.5.0`.
+- **CLI**: `maat rank --vex FILE` and `maat explain --vex FILE`, repeatable, read VEX documents in any supported format; `-` (stdin) at most once, and not together with `--input -`. CycloneDX `analysis` in a document given to `--input` is not read: pass the same file to `--vex` as well.
+- **Library**: `maat_vuln.load_vex(document) -> list[VexStatement]` detects the format of a parsed JSON document and parses it; `aprioritize()` and `prioritize()` take the statements as an optional `vex` argument.
+- **Out of scope**: a native Maat VEX format, VEX output, fetching CSAF documents over the network, using `affected` statements.
+
+## 10. Roadmap
 
 Each milestone `v0.N` is the `0.N.x` release series: its features ship together in `0.N.0`, and later `0.N.x` releases only carry fixes.
 
@@ -188,7 +218,7 @@ Short term (committed):
 - **v0.1** Reproducible core: the core features of §5.
 - **v0.2** SCA inputs: adapter architecture (entry points) with auto-detection; CycloneDX (incl. VDR, which covers Dependency-Track exports), Trivy, Grype, OSV-Scanner; multi-source merge with provenance. Scanner severities ignored. See §7.
 - **v0.3** Command line: version, quiet and verbose modes, cache directory, config file and environment variables, snapshot freshness (`--max-age`, stale warning), `snapshot list` / `prune` / `rm`, `formats`, `rank --min-priority` / `--top`. See §8.
-- **v0.4** VEX: CycloneDX VEX, OpenVEX, CSAF VEX, through `suppressed_by`.
+- **v0.4** VEX: OpenVEX, CycloneDX VEX, CSAF VEX, through `suppressed_by`. See §9.
 
 Medium term (planned, adjustable):
 

@@ -78,7 +78,7 @@ def test_table(runner, snapshot, respx_mock, cvss_answer):
     # No finding has a component: the column is left out.
     assert "Component" not in result.stdout
     summary = lines.index(
-        "CRITICAL 0 · HIGH 1 · MEDIUM 0 · LOW 0 · unscored 1"
+        "CRITICAL 0 · HIGH 1 · MEDIUM 0 · LOW 0 · unscored 1 · suppressed 0"
     )
     assert lines[summary + 2] == f"snapshot {snapshot.manifest.snapshot_id}"
     assert "decisions shown" not in result.stdout
@@ -266,10 +266,10 @@ def test_concurrency_variable(runner, snapshot, monkeypatch, args, expected):
     """MAAT_CONCURRENCY sets --concurrency, which beats it."""
     seen = []
 
-    def spy(findings, snapshot, concurrency):
+    def spy(findings, snapshot, concurrency, vex):
         """Record the concurrency the CLI passes."""
         seen.append(concurrency)
-        return prioritize(findings, snapshot, concurrency)
+        return prioritize(findings, snapshot, concurrency, vex)
 
     monkeypatch.setattr("maat_vuln.cli.rank.prioritize", spy)
     result = runner.invoke(
@@ -370,7 +370,7 @@ def test_verbose(runner, feeds, respx_mock, cvss_answer):
         logs,
         [
             "IDs from the command line: 2",
-            "Detected the maat format",
+            "Detected the maat input format",
             "Findings from <stdin>: 1",
             f"Looking for the latest snapshot in {default_root()}",
             "No snapshot in the cache: fetching a new one",
@@ -609,6 +609,7 @@ def test_selection(
         "MEDIUM": 0,
         "LOW": 0,
         "unscored": 1,
+        "suppressed": 0,
     }
 
 
@@ -626,7 +627,7 @@ def test_selection_table(runner, snapshot, respx_mock, cvss_answer):
     lines = result.stdout.splitlines()
     shown = lines.index("1 of 3 decisions shown")
     assert lines[shown + 2] == (
-        "CRITICAL 1 · HIGH 1 · MEDIUM 0 · LOW 0 · unscored 1"
+        "CRITICAL 1 · HIGH 1 · MEDIUM 0 · LOW 0 · unscored 1 · suppressed 0"
     )
 
 
@@ -636,3 +637,241 @@ def test_selection_verbose(runner, snapshot, respx_mock, cvss_answer):
     result = rank_three(runner, "-v", "--top", "2")
     assert result.exit_code == 0, result.output
     assert "Selected decisions: 2 of 3" in result.stderr.splitlines()
+
+
+VEX_FINDINGS = json.dumps(
+    {
+        "findings": [
+            {
+                "id": purl_id,
+                "component": {"purl": PURL},
+                "cvss": [{"version": "3.1", "base_score": 10.0}],
+            }
+            for purl_id in (IN_KEV, XZ)
+        ]
+    }
+)
+
+
+def openvex(*products, status="not_affected"):
+    """OpenVEX document stating XZ's status in some products."""
+    return json.dumps(
+        {
+            "@context": "https://openvex.dev/ns/v0.2.0",
+            "@id": "https://example.com/vex/1",
+            "timestamp": "2026-11-01T00:00:00Z",
+            "statements": [
+                {
+                    "vulnerability": {"name": XZ},
+                    "products": [{"@id": p} for p in products],
+                    "status": status,
+                    "justification": "vulnerable_code_not_present",
+                }
+            ],
+        }
+    )
+
+
+@pytest.fixture
+def vex_files(tmp_path):
+    """Write the VEX findings and an OpenVEX document; return both paths."""
+    findings = tmp_path / "findings.json"
+    findings.write_text(VEX_FINDINGS)
+    vex = tmp_path / "vex.json"
+    vex.write_text(openvex(PURL))
+    return str(findings), str(vex)
+
+
+def test_vex_json(runner, snapshot, vex_files):
+    """A suppressed decision keeps its priority, comes last, counts apart."""
+    findings, vex = vex_files
+    result = runner.invoke(
+        app,
+        ["rank", "--format", "json", "--input", findings, "--vex", vex],
+    )
+    assert ranked(result) == [(IN_KEV, "CRITICAL"), (XZ, "HIGH")]
+    report = json.loads(result.stdout)
+    first, last = report["decisions"]
+    assert "suppressed_by" not in first
+    assert last["suppressed_by"] == {
+        "format": "openvex",
+        "document_id": "https://example.com/vex/1",
+        "document_sha256": last["suppressed_by"]["document_sha256"],
+        "status": "not_affected",
+        "justification": "vulnerable_code_not_present",
+        "impact_statement": None,
+    }
+    assert report["summary"]["HIGH"] == 0
+    assert report["summary"]["suppressed"] == 1
+
+
+def test_vex_cyclonedx(runner, snapshot, vex_files, tmp_path):
+    """A CycloneDX analysis suppresses the component a BOM-Link names."""
+    findings, _ = vex_files
+    vex = tmp_path / "cyclonedx.json"
+    vex.write_text(
+        json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "vulnerabilities": [
+                    {
+                        "id": XZ,
+                        "analysis": {"state": "resolved"},
+                        "affects": [{"ref": f"urn:cdx:x/1#{PURL}"}],
+                    }
+                ],
+            }
+        )
+    )
+    result = runner.invoke(
+        app,
+        ["rank", "--format", "json", "--input", findings, "--vex", str(vex)],
+    )
+    last = json.loads(result.stdout)["decisions"][-1]
+    assert last["finding_key"]["id"] == XZ
+    assert last["suppressed_by"]["format"] == "cyclonedx"
+    assert last["suppressed_by"]["status"] == "fixed"
+
+
+def test_vex_csaf(runner, snapshot, vex_files, tmp_path):
+    """A CSAF status suppresses the component a relationship names."""
+    findings, _ = vex_files
+    vex = tmp_path / "csaf.json"
+    vex.write_text(
+        json.dumps(
+            {
+                "document": {
+                    "csaf_version": "2.0",
+                    "tracking": {
+                        "id": "VEX-1",
+                        "current_release_date": "2024-01-01T00:00:00Z",
+                    },
+                },
+                "product_tree": {
+                    "full_product_names": [
+                        {
+                            "product_id": "xz",
+                            "product_identification_helper": {"purl": PURL},
+                        }
+                    ],
+                    "relationships": [
+                        {
+                            "product_reference": "xz",
+                            "full_product_name": {"product_id": "os:xz"},
+                        }
+                    ],
+                },
+                "vulnerabilities": [
+                    {
+                        "cve": XZ,
+                        "product_status": {"known_not_affected": ["os:xz"]},
+                        "flags": [
+                            {
+                                "label": "component_not_present",
+                                "product_ids": ["os:xz"],
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+    )
+    result = runner.invoke(
+        app,
+        ["rank", "--format", "json", "--input", findings, "--vex", str(vex)],
+    )
+    last = json.loads(result.stdout)["decisions"][-1]
+    assert last["finding_key"]["id"] == XZ
+    assert last["suppressed_by"]["format"] == "csaf"
+    assert last["suppressed_by"]["document_id"] == "VEX-1"
+    assert last["suppressed_by"]["justification"] == "component_not_present"
+
+
+def test_vex_table(runner, snapshot, vex_files):
+    """The VEX column shows the status of suppressed decisions."""
+    findings, vex = vex_files
+    result = runner.invoke(app, ["rank", "--input", findings, "--vex", vex])
+    assert result.exit_code == 0, result.output
+    lines = result.stdout.splitlines()
+    assert lines[1].split()[-1] == "VEX"
+    xz_row = next(line for line in lines if XZ in line)
+    assert xz_row.split()[-1] == "not_affected"
+    assert "suppressed 1" in result.stdout
+
+
+def test_vex_stdin(runner, snapshot, vex_files):
+    """--vex - reads the VEX document from stdin."""
+    findings, _ = vex_files
+    result = runner.invoke(
+        app,
+        ["rank", "--format", "json", "--input", findings, "--vex", "-"],
+        input=openvex(PURL),
+    )
+    assert json.loads(result.stdout)["summary"]["suppressed"] == 1
+
+
+def test_selection_leaves_suppressed_out(runner, snapshot, vex_files):
+    """--top and --min-priority never keep a suppressed decision."""
+    findings, vex = vex_files
+    result = runner.invoke(
+        app,
+        [
+            "rank",
+            "--format",
+            "json",
+            "--input",
+            findings,
+            "--vex",
+            vex,
+            "--top",
+            "5",
+        ],
+    )
+    assert ranked(result) == [(IN_KEV, "CRITICAL")]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--vex", "-", "--vex", "-"], "'-' (stdin) can be given only once"),
+        (
+            ["--input", "-", "--vex", "-"],
+            "'-' (stdin) cannot be given to both --input and --vex",
+        ),
+    ],
+)
+def test_vex_stdin_twice(runner, snapshot, args, message):
+    """Stdin can feed one document only."""
+    result = runner.invoke(app, ["rank", IN_KEV, *args], input="{}")
+    assert result.exit_code == EXIT_USAGE
+    # On CI, Typer colours the option names inside the message.
+    assert message in Text.from_ansi(result.stderr).plain
+
+
+def test_vex_unrecognized(runner, snapshot, tmp_path):
+    """A document in no VEX format is an error naming the formats."""
+    path = tmp_path / "vex.json"
+    path.write_text("{}")
+    result = runner.invoke(app, ["rank", IN_KEV, "--vex", str(path)])
+    assert result.exit_code == 1
+    assert result.stderr == (
+        "Error: unrecognized VEX format, supported: csaf, cyclonedx, openvex\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("args", "warned"), [([], True), (["-q"], False), (["-v"], True)]
+)
+def test_vex_warning(runner, snapshot, tmp_path, args, warned):
+    """Library warnings go to stderr, unless --quiet."""
+    path = tmp_path / "vex.json"
+    path.write_text(openvex("https://example.com/no-purl"))
+    result = runner.invoke(app, ["rank", IN_KEV, "--vex", str(path), *args])
+    assert result.exit_code == 0
+    warning = (
+        f"OpenVEX statement on {XZ}: product https://example.com/no-purl"
+        " has no purl, ignored"
+    )
+    assert (warning in result.stderr) is warned
+    if not args:
+        assert f"Warning: {warning}\n" in result.stderr

@@ -79,9 +79,10 @@ A flag tells you how much to trust a verdict. A `LOW` with `epss_missing` and `c
 
 Decisions are sorted by:
 
+1. Decisions [suppressed by a VEX statement](../guides/vex.md) last.
 1. Priority, `CRITICAL` first, unscored last.
 2. EPSS probability, highest first.
 3. Selected CVSS base score, highest first.
 4. Finding key (vulnerability ID, then component), in alphabetical order, so the order is stable.
 
-`maat rank --top N` keeps the first N decisions in this order.
+`maat rank --top N` keeps the first N decisions in this order, suppressed ones left out.

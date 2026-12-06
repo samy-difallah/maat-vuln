@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "maat-vuln"
-version = "0.3.4"
+version = "0.4.0"
 description = "Exploitation-driven vulnerability prioritization with CISA KEV and FIRST EPSS, explained and reproducible."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{ name = "Samy DIFALLAH", email = "samy-difallah@outlook.com" }]
+authors = [{ name = "Samy Difallah", email = "samy-difallah@outlook.com" }]
 keywords = ["vulnerability", "prioritization", "kev", "epss", "cvss", "psirt"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
@@ -24,6 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "httpx>=0.28,<1",
+    "packageurl-python>=0.17",
     "platformdirs>=4.13",
     "pydantic>=2.14",
     "rich>=15.0",
@@ -61,6 +62,11 @@ grype = "maat_vuln.adapters.grype:ADAPTER"
 maat = "maat_vuln.adapters.native:ADAPTER"
 osv-scanner = "maat_vuln.adapters.osv_scanner:ADAPTER"
 trivy = "maat_vuln.adapters.trivy:ADAPTER"
+
+[project.entry-points."maat_vuln.vex"]
+csaf = "maat_vuln.vex.csaf:FORMAT"
+cyclonedx = "maat_vuln.vex.cyclonedx:FORMAT"
+openvex = "maat_vuln.vex.openvex:FORMAT"
 
 [project.urls]
 Documentation = "https://maat-vuln.readthedocs.io/"
@@ -112,6 +118,7 @@ forbidden_modules = [
     "maat_vuln.models.input",
     "maat_vuln.models.report",
     "maat_vuln.models.signals",
+    "maat_vuln.models.vex",
 ]
 ignore_imports = [
     "maat_vuln.models -> maat_vuln.models.*",
@@ -164,6 +171,22 @@ forbidden_modules = [
     "maat_vuln.adapters.trivy",
 ]
 ignore_imports = ["maat_vuln.adapters -> maat_vuln.adapters.*"]
+
+[[tool.importlinter.contracts]]
+name = "Import vex from maat_vuln.vex, not its submodules"
+type = "forbidden"
+source_modules = ["maat_vuln.*", "tests"]
+forbidden_modules = [
+    "maat_vuln.vex.csaf",
+    "maat_vuln.vex.cyclonedx",
+    "maat_vuln.vex.matching",
+    "maat_vuln.vex.openvex",
+    "maat_vuln.vex.registry",
+]
+ignore_imports = [
+    "maat_vuln.vex -> maat_vuln.vex.*",
+    "maat_vuln.vex.** -> maat_vuln.vex.*",
+]
 
 [[tool.importlinter.contracts]]
 name = "Import cli from maat_vuln.cli, not its submodules"

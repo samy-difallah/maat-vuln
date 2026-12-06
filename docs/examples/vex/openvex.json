@@ -1,0 +1,65 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://acme.example/vex/maat-example-2026-001",
+  "author": "ACME PSIRT",
+  "role": "Document Creator",
+  "timestamp": "2026-11-10T09:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {"name": "CVE-2023-44487"},
+      "products": [
+        {
+          "@id": "pkg:golang/example.com/maat-example",
+          "subcomponents": [{"@id": "pkg:golang/golang.org/x/net"}]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The service serves HTTP/1.1 only: the HTTP/2 server of golang.org/x/net is never started."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://pkg.go.dev/vuln/GO-2023-2102",
+        "name": "GO-2023-2102",
+        "aliases": ["CVE-2023-39325", "GHSA-4374-p667-p6c8"]
+      },
+      "products": [
+        {
+          "@id": "pkg:golang/example.com/maat-example",
+          "subcomponents": [{"@id": "pkg:golang/golang.org/x/net@v0.7.0"}]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The service serves HTTP/1.1 only: the HTTP/2 server of golang.org/x/net is never started."
+    },
+    {
+      "vulnerability": {"name": "CVE-2020-26160"},
+      "products": [
+        {
+          "@id": "pkg:golang/example.com/maat-example",
+          "subcomponents": [
+            {"@id": "pkg:golang/github.com/dgrijalva/jwt-go@v3.2.0+incompatible"}
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The service never checks the audience claim of a token."
+    },
+    {
+      "vulnerability": {"name": "CVE-2021-44228"},
+      "products": [
+        {
+          "@id": "pkg:golang/example.com/maat-example",
+          "subcomponents": [
+            {"@id": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"}
+          ]
+        }
+      ],
+      "status": "affected",
+      "action_statement": "Upgrade log4j-core to 2.17.1 or later."
+    }
+  ]
+}

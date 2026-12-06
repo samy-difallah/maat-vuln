@@ -1,0 +1,139 @@
+{
+  "document": {
+    "category": "csaf_vex",
+    "csaf_version": "2.0",
+    "publisher": {
+      "category": "vendor",
+      "name": "ACME PSIRT",
+      "namespace": "https://acme.example"
+    },
+    "title": "ACME Gateway 4.2.0: Pillow and aiohttp vulnerabilities",
+    "notes": [
+      {
+        "category": "summary",
+        "text": "Exploitability of the vulnerabilities reported in the Pillow and aiohttp packages of ACME Gateway 4.2.0."
+      }
+    ],
+    "tracking": {
+      "id": "ACME-VEX-2026-002",
+      "status": "final",
+      "version": "1",
+      "initial_release_date": "2026-11-14T10:00:00Z",
+      "current_release_date": "2026-11-14T10:00:00Z",
+      "revision_history": [
+        {"number": "1", "date": "2026-11-14T10:00:00Z", "summary": "Initial version."}
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "ACME",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "ACME Gateway",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "4.2.0",
+                "product": {"product_id": "ACME-GATEWAY-4.2.0", "name": "ACME Gateway 4.2.0"}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "category": "vendor",
+        "name": "Python Package Index",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "pillow",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "8.0.0",
+                "product": {
+                  "product_id": "PILLOW-8.0.0",
+                  "name": "Pillow 8.0.0",
+                  "product_identification_helper": {"purl": "pkg:pypi/pillow@8.0.0"}
+                }
+              }
+            ]
+          },
+          {
+            "category": "product_name",
+            "name": "aiohttp",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "3.9.1",
+                "product": {
+                  "product_id": "AIOHTTP-3.9.1",
+                  "name": "aiohttp 3.9.1",
+                  "product_identification_helper": {"purl": "pkg:pypi/aiohttp@3.9.1"}
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "category": "default_component_of",
+        "product_reference": "PILLOW-8.0.0",
+        "relates_to_product_reference": "ACME-GATEWAY-4.2.0",
+        "full_product_name": {"product_id": "ACME-GATEWAY-4.2.0:PILLOW-8.0.0", "name": "Pillow 8.0.0 as a component of ACME Gateway 4.2.0"}
+      },
+      {
+        "category": "default_component_of",
+        "product_reference": "AIOHTTP-3.9.1",
+        "relates_to_product_reference": "ACME-GATEWAY-4.2.0",
+        "full_product_name": {"product_id": "ACME-GATEWAY-4.2.0:AIOHTTP-3.9.1", "name": "aiohttp 3.9.1 as a component of ACME Gateway 4.2.0"}
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2023-4863",
+      "notes": [{"category": "description", "text": "Heap buffer overflow in libwebp, bundled with Pillow."}],
+      "product_status": {"known_not_affected": ["ACME-GATEWAY-4.2.0:PILLOW-8.0.0"]},
+      "flags": [{"label": "vulnerable_code_not_in_execute_path", "product_ids": ["ACME-GATEWAY-4.2.0:PILLOW-8.0.0"]}],
+      "threats": [
+        {
+          "category": "impact",
+          "details": "The gateway accepts PNG and JPEG uploads only: WebP images are rejected before decoding.",
+          "product_ids": ["ACME-GATEWAY-4.2.0:PILLOW-8.0.0"]
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2024-23334",
+      "notes": [{"category": "description", "text": "Directory traversal in the static routes of aiohttp when follow_symlinks is enabled."}],
+      "product_status": {"known_not_affected": ["ACME-GATEWAY-4.2.0:AIOHTTP-3.9.1"]},
+      "flags": [{"label": "vulnerable_code_not_in_execute_path", "product_ids": ["ACME-GATEWAY-4.2.0:AIOHTTP-3.9.1"]}],
+      "threats": [
+        {
+          "category": "impact",
+          "details": "The gateway serves no static route: aiohttp is used as an HTTP client only.",
+          "product_ids": ["ACME-GATEWAY-4.2.0:AIOHTTP-3.9.1"]
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2024-30251",
+      "notes": [{"category": "description", "text": "Denial of service in the multipart parser of aiohttp."}],
+      "product_status": {"known_affected": ["ACME-GATEWAY-4.2.0:AIOHTTP-3.9.1"]},
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Upgrade aiohttp to 3.9.4 or later.",
+          "product_ids": ["ACME-GATEWAY-4.2.0:AIOHTTP-3.9.1"]
+        }
+      ]
+    }
+  ]
+}

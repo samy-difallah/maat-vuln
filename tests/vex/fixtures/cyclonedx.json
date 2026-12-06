@@ -1,0 +1,85 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2024-05-01T12:00:00+02:00",
+    "component": {
+      "bom-ref": "app",
+      "type": "application",
+      "name": "app",
+      "purl": "pkg:oci/app@sha256%3Aabc",
+      "components": [
+        {
+          "bom-ref": "log4j",
+          "type": "library",
+          "name": "log4j-core",
+          "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"
+        }
+      ]
+    }
+  },
+  "components": [
+    {"bom-ref": "no-purl", "type": "library", "name": "vendored"}
+  ],
+  "vulnerabilities": [
+    {
+      "id": "CVE-2020-25649",
+      "source": {"name": "NVD"},
+      "references": [
+        {
+          "id": "SNYK-JAVA-COMFASTERXMLJACKSONCORE-1048302",
+          "source": {"name": "SNYK"}
+        }
+      ],
+      "analysis": {
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "response": ["will_not_fix", "update"],
+        "detail": "Automated dataflow analysis and manual code review indicates that the vulnerable code is not reachable, either directly or indirectly."
+      },
+      "affects": [
+        {
+          "ref": "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.10.0?type=jar"
+        }
+      ]
+    },
+    {
+      "id": "CVE-2021-44228",
+      "references": [{"id": "GHSA-jfh8-c2jp-5v3q"}],
+      "analysis": {
+        "state": "resolved_with_pedigree",
+        "firstIssued": "2024-01-01T00:00:00Z",
+        "lastUpdated": "2024-02-01T10:00:00+01:00"
+      },
+      "affects": [
+        {"ref": "log4j"},
+        {"ref": "no-purl"},
+        {"ref": "pkg:golang/golang.org/x/net@v0.17.0#http2"}
+      ]
+    },
+    {
+      "id": "CVE-2023-44487",
+      "analysis": {
+        "state": "false_positive",
+        "firstIssued": "2024-03-01T00:00:00Z"
+      },
+      "affects": [{"ref": "app"}]
+    },
+    {
+      "id": "CVE-2024-3094",
+      "analysis": {"state": "exploitable", "response": ["update"]},
+      "affects": [{"ref": "pkg:deb/debian/xz-utils@5.6.0"}]
+    },
+    {
+      "id": "CVE-2024-3095",
+      "analysis": {"state": "in_triage"},
+      "affects": [{"ref": "app"}]
+    },
+    {
+      "id": "CVE-2024-3096",
+      "affects": [{"ref": "app"}]
+    }
+  ]
+}

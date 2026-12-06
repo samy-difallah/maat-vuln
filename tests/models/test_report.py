@@ -18,6 +18,8 @@ from maat_vuln.models import (
     Selection,
     Signals,
     Summary,
+    SuppressedBy,
+    VexStatement,
 )
 
 SNAPSHOT_ID = "a" * 64
@@ -39,7 +41,9 @@ DECISION = Decision(
     snapshot_id=SNAPSHOT_ID,
 )
 
-SUMMARY = Summary(CRITICAL=1, HIGH=0, MEDIUM=0, LOW=0, unscored=0)
+SUMMARY = Summary(
+    CRITICAL=1, HIGH=0, MEDIUM=0, LOW=0, unscored=0, suppressed=0
+)
 
 
 def make_report(**overrides):
@@ -119,3 +123,47 @@ def test_selection_dumps_only_given_criteria():
     report = make_report(selection=Selection(top=1, total=3))
     assert report.model_dump()["selection"] == {"top": 1, "total": 3}
     assert Report.model_validate_json(report.model_dump_json()) == report
+
+
+SUPPRESSED_BY = SuppressedBy(
+    format="openvex",
+    document_id="https://example.com/vex-1",
+    document_sha256="b" * 64,
+    status="not_affected",
+    justification="vulnerable_code_not_present",
+    impact_statement=None,
+)
+
+
+def test_suppressed_by_is_absent_by_default():
+    """A decision no VEX statement suppresses has no suppressed_by."""
+    assert "suppressed_by" not in DECISION.model_dump()
+
+
+def test_suppressed_by_round_trips():
+    """A suppressed decision dumps its statement, null fields included."""
+    decision = DECISION.model_copy(update={"suppressed_by": SUPPRESSED_BY})
+    dumped = json.loads(decision.model_dump_json())
+    assert dumped["suppressed_by"]["impact_statement"] is None
+    assert Decision.model_validate(dumped) == decision
+
+
+def test_unsuppressing_status_is_rejected():
+    """Only not_affected and fixed suppress a finding."""
+    with pytest.raises(ValidationError):
+        SuppressedBy.model_validate(
+            SUPPRESSED_BY.model_dump() | {"status": "affected"}
+        )
+
+
+def test_statement_normalizes_ids_and_timestamp():
+    """Statement IDs are uppercased and timestamps converted to UTC."""
+    statement = VexStatement(
+        **SUPPRESSED_BY.model_dump(),
+        vulnerabilities=["cve-2024-0001"],
+        products=["pkg:pypi/foo@1.0"],
+        timestamp=datetime(2026, 1, 1, 2, tzinfo=timezone(timedelta(hours=2))),
+    )
+    assert statement.vulnerabilities == ["CVE-2024-0001"]
+    assert statement.timestamp == datetime(2026, 1, 1, tzinfo=UTC)
+    assert statement.suppression == SUPPRESSED_BY

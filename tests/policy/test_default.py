@@ -13,6 +13,7 @@ from maat_vuln.models import (
     KevSignal,
     Provenance,
     Signals,
+    SuppressedBy,
 )
 from maat_vuln.policy import (
     CVSS_HIGH,
@@ -198,8 +199,24 @@ def make_decision(key_id="CVE-2024-0001", component=None, **signals):
     return decide(finding, make_signals(**signals), SNAPSHOT_ID)
 
 
+def suppressed(decision):
+    """Mark a decision as suppressed by a VEX statement."""
+    return decision.model_copy(
+        update={
+            "suppressed_by": SuppressedBy(
+                format="openvex",
+                document_id=None,
+                document_sha256="b" * 64,
+                status="not_affected",
+                justification=None,
+                impact_statement=None,
+            )
+        }
+    )
+
+
 def test_sort_decisions_follows_report_order():
-    """Priority, then EPSS and CVSS descending, then finding key."""
+    """Suppressed last; priority, EPSS and CVSS descending, finding key."""
     expected = [
         make_decision(kev=True),
         make_decision(epss=0.9, cvss=5.0),
@@ -212,5 +229,7 @@ def test_sort_decisions_follows_report_order():
         make_decision(key_id="CVE-2024-0001"),
         make_decision(key_id="CVE-2024-0001", component="pkg:pypi/a@1"),
         make_decision(key_id="CVE-2024-0002"),
+        suppressed(make_decision(kev=True)),
+        suppressed(make_decision(epss=0.5)),
     ]
     assert sort_decisions(reversed(expected)) == expected

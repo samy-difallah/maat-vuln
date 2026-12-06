@@ -1,5 +1,6 @@
 """Tests for ``maat explain``."""
 
+import json
 import re
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from maat_vuln.cli import app
 from maat_vuln.feeds import CVSS_LOOKUP_URL
 from maat_vuln.models import Decision
+from maat_vuln.vex import document_sha256
 
 IN_KEV = "CVE-2026-106931"
 XZ = "CVE-2024-3094"
@@ -158,3 +160,58 @@ def test_explain_invalid_id(runner, snapshot):
     result = runner.invoke(app, ["explain", " "])
     assert result.exit_code == 1
     assert result.stderr.startswith("Error: ")
+
+
+def test_explain_vex(runner, snapshot, tmp_path):
+    """A suppressed finding shows its VEX statement and document."""
+    vex = {
+        "@context": "https://openvex.dev/ns/v0.2.0",
+        "@id": "https://example.com/vex/1",
+        "statements": [
+            {
+                "vulnerability": {"name": IN_KEV},
+                "products": [{"@id": PURL}],
+                "status": "not_affected",
+                "justification": "vulnerable_code_not_present",
+                "impact_statement": "The vulnerable code was removed.",
+            }
+        ],
+    }
+    path = tmp_path / "vex.json"
+    path.write_text(json.dumps(vex))
+    args = ["explain", IN_KEV, "--component", PURL, "--vex", str(path)]
+    fields = explained(runner.invoke(app, args))
+    assert fields["Priority"] == "CRITICAL (P1)"
+    assert fields["Suppressed"] == (
+        "not_affected, vulnerable_code_not_present"
+    )
+    assert fields["Impact"] == "The vulnerable code was removed."
+    assert fields["VEX source"] == (
+        f"openvex, https://example.com/vex/1, sha256 {document_sha256(vex)}"
+    )
+    result = runner.invoke(app, [*args, "--format", "json"])
+    decision = Decision.model_validate_json(result.stdout)
+    assert decision.suppressed_by.status == "not_affected"
+
+
+def test_explain_vex_needs_component(runner, snapshot, tmp_path):
+    """Without --component, no statement can match."""
+    path = tmp_path / "vex.json"
+    path.write_text(
+        json.dumps(
+            {
+                "@context": "https://openvex.dev/ns/v0.2.0",
+                "statements": [
+                    {
+                        "vulnerability": {"name": IN_KEV},
+                        "products": [{"@id": PURL}],
+                        "status": "fixed",
+                    }
+                ],
+            }
+        )
+    )
+    fields = explained(
+        runner.invoke(app, ["explain", IN_KEV, "--vex", str(path)])
+    )
+    assert "Suppressed" not in fields

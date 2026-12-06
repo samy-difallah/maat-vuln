@@ -40,6 +40,7 @@ from maat_vuln.models import (
     Report,
     Signals,
     Summary,
+    VexStatement,
     merge_findings,
 )
 from maat_vuln.policy import (
@@ -57,10 +58,12 @@ from maat_vuln.snapshot import (
     create_snapshot,
     read_cvss,
 )
+from maat_vuln.vex import find_suppression
 
 MAAT_VERSION = version("maat-vuln")
 INPUT_SOURCE = "input"
 UNSCORED = "unscored"
+SUPPRESSED = "suppressed"
 
 logger = logging.getLogger(__name__)
 
@@ -129,10 +132,13 @@ async def aprioritize(
     findings: Iterable[Finding],
     snapshot: Snapshot,
     concurrency: int = DEFAULT_CONCURRENCY,
+    vex: Iterable[VexStatement] = (),
 ) -> Report:
     """Prioritize findings against a snapshot of the feeds.
 
-    ``concurrency`` caps simultaneous CVSS lookup requests.
+    ``concurrency`` caps simultaneous CVSS lookup requests. ``vex``
+    statements suppress the findings they declare not affected or
+    fixed; a suppressed finding keeps the priority the policy gives it.
 
     Raises:
         SnapshotError: a feed file of the snapshot is missing or altered.
@@ -193,10 +199,28 @@ async def aprioritize(
         for vuln_id, values in input_values.items()
     }
     snapshot_id = snapshot.manifest.snapshot_id
-    decisions = sort_decisions(
-        decide(finding, signals[finding.id], snapshot_id) for finding in merged
+    statements = list(vex)
+    decisions = []
+    for finding in merged:
+        decision = decide(finding, signals[finding.id], snapshot_id)
+        if suppression := find_suppression(finding, statements):
+            decision = decision.model_copy(
+                update={"suppressed_by": suppression}
+            )
+        decisions.append(decision)
+    decisions = sort_decisions(decisions)
+    counts = Counter(
+        SUPPRESSED
+        if d.suppressed_by is not MISSING
+        else d.priority or UNSCORED
+        for d in decisions
     )
-    counts = Counter(d.priority or UNSCORED for d in decisions)
+    if statements:
+        logger.info(
+            "VEX: statements %d, suppressed decisions %d",
+            len(statements),
+            counts[SUPPRESSED],
+        )
     logger.info(
         "Decisions: %d, %s",
         len(decisions),
@@ -252,6 +276,7 @@ def prioritize(
     findings: Iterable[Finding],
     snapshot: Snapshot,
     concurrency: int = DEFAULT_CONCURRENCY,
+    vex: Iterable[VexStatement] = (),
 ) -> Report:
     """Sync facade of :func:`aprioritize`.
 
@@ -260,7 +285,8 @@ def prioritize(
         SnapshotError: a feed file of the snapshot is missing or altered.
     """
     return _run(
-        lambda: aprioritize(findings, snapshot, concurrency), "aprioritize"
+        lambda: aprioritize(findings, snapshot, concurrency, vex),
+        "aprioritize",
     )
 
 
