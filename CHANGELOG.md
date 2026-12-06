@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.4.0 - 2026-12-06
+
+### Features
+
+- **vex**: Suppress findings with OpenVEX statements (#85)
+- **vex**: Suppress findings with CycloneDX VEX analyses (#86)
+- **vex**: Suppress findings with CSAF product statuses (#87)
+
+### Documentation
+
+- **design**: Specify VEX support for v0.4 (#84)
+- **examples**: Add VEX documents in every supported format (#88)
+
 ## 0.3.4 - 2026-11-25
 
 ### Documentation

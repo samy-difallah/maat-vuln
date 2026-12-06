@@ -25,6 +25,7 @@ MEDIUM (P3)    CVE-2019-10744  no   0.05006  0.924   9.1  p3.watch  -
 - **Reproducible**: the feeds are stored in a dated, hashed [snapshot](concepts/snapshots.md), and every report names the snapshot and the policy version it was computed with. Ranking again against the same snapshot gives the same verdicts.
 - **Standard quantities only**: rules compare the values that CISA and FIRST publish. There is no composite 0–100 score to interpret.
 - **Scanner-agnostic**: CycloneDX (VDR and Dependency-Track exports included), Trivy, Grype and OSV-Scanner outputs are read as they are, and several of them can be combined in one run.
+- **VEX-aware**: [VEX](guides/vex.md) statements in OpenVEX, CycloneDX or CSAF suppress the findings they declare not affected or fixed, and every suppression names the statement and document it comes from.
 
 Maat does not find vulnerabilities: it prioritizes the ones a scanner or a security team gives it.
 
@@ -33,5 +34,6 @@ Maat does not find vulnerabilities: it prioritizes the ones a scanner or a secur
 - [Getting started](getting-started.md): install Maat and rank your first vulnerabilities.
 - [Priorities and policy](concepts/policy.md): how a verdict is reached.
 - [SCA tools](guides/sca-tools.md): rank the output of your scanner.
+- [VEX](guides/vex.md): suppress the findings that do not affect your product.
 - [Python library](guides/library.md): use Maat from your own code.
 - [Command line](reference/cli.md): every command and option.
