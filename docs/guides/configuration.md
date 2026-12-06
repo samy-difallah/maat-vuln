@@ -72,6 +72,6 @@ stdout only holds the result: the table, the JSON report, snapshot IDs. Progress
 `maat rank` has two more modes, as flags only, with no variable or config key:
 
 - **`-q/--quiet`** prints nothing, in any format, errors included: only the exit code tells how the run went. Mistakes in the command line itself are still reported.
-- **`-v/--verbose`** prints every processing step on stderr: the snapshot chosen and why, every request to a feed and its answer, the findings read and merged, the signals found, the CVSS lookups and the decisions made.
+- **`-v/--verbose`** prints every processing step on stderr: the snapshot chosen and why, every request to a feed and its answer, the findings read and merged, the VEX statements read, the signals found, the CVSS lookups and the decisions made.
 
 They cannot be combined.
