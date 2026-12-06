@@ -43,9 +43,15 @@ IDs are given as arguments, one per line on stdin, or as a JSON document with `-
 
 `--input` also reads the JSON output of SCA tools: CycloneDX BOMs and VDRs (including Dependency-Track exports), Trivy, Grype (`-o json`) and OSV-Scanner. The format is detected from the document's structure. `--input` can be repeated to combine documents in any formats (`-` at most once): findings of the same vulnerability and component are merged, and each decision lists the tools that reported it. CVSS values reported by the tools are used; their severity labels are ignored. The [examples](https://github.com/samy-difallah/maat-vuln/tree/main/docs/examples) hold real outputs of each tool to try it on. `maat formats` lists the formats installed.
 
-`--min-priority CRITICAL|HIGH|MEDIUM|LOW` keeps the decisions of that priority or above, and `--top N` the first N of them; the summary still counts every decision. `-q/--quiet` prints nothing, so only the exit code tells how the run went, and `-v/--verbose` prints every processing step on stderr.
+`--vex FILE` reads VEX statements, in OpenVEX, CycloneDX VEX or CSAF 2.0, and suppresses the findings they declare not affected or fixed. A suppressed finding keeps its priority and explanation, but comes last and is counted apart in the summary. `--vex` can be repeated (`-` at most once, and not together with `--input -`):
 
-Explain the priority of one vulnerability, with the rule that matched and every signal used:
+```sh
+maat rank --input trivy.json --vex vex.json
+```
+
+`--min-priority CRITICAL|HIGH|MEDIUM|LOW` keeps the decisions of that priority or above, and `--top N` the first N of them; suppressed decisions are left out, and the summary still counts every decision. `-q/--quiet` prints nothing, so only the exit code tells how the run went, and `-v/--verbose` prints every processing step on stderr.
+
+Explain the priority of one vulnerability, with the rule that matched, every signal used and, with `--vex`, the statement that suppresses it:
 
 ```sh
 maat explain CVE-2021-44228
@@ -83,7 +89,7 @@ for decision in report.decisions:
     print(decision.priority, decision.finding_key.id, decision.rule_id)
 ```
 
-`aprioritize` and `afetch_snapshot` are the async versions. `load_findings(document)` turns a parsed JSON document in any supported format into findings.
+`aprioritize` and `afetch_snapshot` are the async versions. `load_findings(document)` turns a parsed JSON document in any supported format into findings, and `load_vex(document)` a parsed VEX document into statements, given to `prioritize` as `vex`.
 
 ## Default policy
 
@@ -105,7 +111,7 @@ Missing data never lowers a priority: it adds a flag such as `cvss_missing` or `
 - **v0.1** (released): reproducible core. CRITICAL to LOW verdicts from KEV, EPSS and CVSS with an explanation for each, dated and hashed feed snapshots, table and JSON output, CLI and Python library.
 - **v0.2** (released): SCA inputs. CycloneDX (including VDR), Trivy, Grype and OSV-Scanner, with multi-source merge and provenance.
 - **v0.3** (released): command line. Version, quiet and verbose modes, a cache directory, a config file and environment variables, snapshot freshness checks and housekeeping, a list of input formats, and filters on `rank` output.
-- **v0.4** (planned): VEX. CycloneDX VEX, OpenVEX and CSAF VEX statements to suppress findings that do not affect a product.
+- **v0.4** (released): VEX. OpenVEX, CycloneDX VEX and CSAF statements suppress the findings they declare not affected or fixed, with the statement recorded in each decision.
 - **Later**: outputs and CI (v0.5) and policies as code (v0.6).
 
 ## Contributing
