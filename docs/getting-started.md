@@ -32,7 +32,7 @@ unscored       GHSA-XXXX-YYYY-ZZZZ  -          -      -     -  none.unscored  cv
                                                                               unresolved_id
                                                                               unscored
 
-CRITICAL 2 · HIGH 0 · MEDIUM 2 · LOW 0 · unscored 1
+CRITICAL 2 · HIGH 0 · MEDIUM 2 · LOW 0 · unscored 1 · suppressed 0
 
 snapshot 806c87fc259d5cad70b977820d298c26847346dcc6a0819a6de56794a19f9979
 ```
