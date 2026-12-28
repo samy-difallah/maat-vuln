@@ -16,6 +16,7 @@ from maat_vuln.snapshot import default_root, latest_snapshot
 IN_KEV = "CVE-2026-106931"
 XZ = "CVE-2024-3094"
 GHSA = "GHSA-JFH8-C2JP-5V3Q"
+INTERNAL = "ACME-SA-2026-001"
 PURL = "pkg:deb/debian/xz-utils@5.6.0"
 UNKNOWN_SNAPSHOT = "0" * 64
 # Click exits with 2 on usage errors.
@@ -41,6 +42,12 @@ class TtyStdin(io.BytesIO):
     def isatty(self):
         """Pretend to be interactive."""
         return True
+
+
+def unboxed(stderr):
+    """Join a usage error that Typer boxes, wraps and may colour."""
+    plain = Text.from_ansi(stderr).plain
+    return " ".join(plain.replace("│", " ").split())
 
 
 def ranked(result):
@@ -198,6 +205,49 @@ def test_stdin_lines(runner, snapshot, respx_mock, cvss_answer):
         input=f"\n{XZ}\n  \n{GHSA.lower()}\n",
     )
     assert ranked(result) == [(XZ, "HIGH"), (GHSA, None)]
+
+
+@pytest.mark.parametrize(
+    ("name", "is_file"),
+    [("ids.txt", True), ("scans/trivy", False), ("Findings.JSON", False)],
+)
+@pytest.mark.parametrize("on_stdin", [False, True])
+def test_file_name_as_id(
+    runner, snapshot, tmp_path, monkeypatch, name, is_file, on_stdin
+):
+    """A file name is refused as an ID, as argument or on stdin."""
+    monkeypatch.chdir(tmp_path)
+    if is_file:
+        (tmp_path / name).touch()
+    result = runner.invoke(
+        app,
+        ["rank"] if on_stdin else ["rank", XZ, name],
+        input=f"{XZ}\n{name}\n" if on_stdin else None,
+    )
+    assert result.exit_code == EXIT_USAGE
+    assert (
+        f"'{name}' is a file name, not a vulnerability ID; give a document"
+        " with --input FILE"
+    ) in unboxed(result.stderr)
+
+
+@pytest.mark.parametrize("document", [IN_KEV_DOCUMENT, "\n[\n]\n"])
+def test_document_as_ids(runner, snapshot, document):
+    """A JSON document on stdin needs --input -, it is no list of IDs."""
+    result = runner.invoke(app, ["rank"], input=document)
+    assert result.exit_code == EXIT_USAGE
+    assert (
+        "stdin holds a JSON document, not IDs; read it with --input -"
+    ) in unboxed(result.stderr)
+
+
+def test_internal_id(runner, snapshot):
+    """Any other text stays a valid ID, however long."""
+    long_id = "A" * 300
+    result = runner.invoke(
+        app, ["rank", "--format", "json", INTERNAL, long_id]
+    )
+    assert ranked(result) == [(long_id, None), (INTERNAL, None)]
 
 
 def test_nothing_to_rank(runner, snapshot, monkeypatch):

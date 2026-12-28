@@ -4,6 +4,7 @@ import json
 import re
 
 import pytest
+from rich.text import Text
 
 from maat_vuln.cli import app
 from maat_vuln.feeds import CVSS_LOOKUP_URL
@@ -160,6 +161,17 @@ def test_explain_invalid_id(runner, snapshot):
     result = runner.invoke(app, ["explain", " "])
     assert result.exit_code == 1
     assert result.stderr.startswith("Error: ")
+
+
+def test_explain_file_name(runner, snapshot):
+    """A file name is refused as an ID, without a hint at --input."""
+    result = runner.invoke(app, ["explain", "findings.json"])
+    assert result.exit_code == EXIT_USAGE
+    assert (
+        "'findings.json' is a file name, not a vulnerability ID"
+        in result.stderr
+    )
+    assert "--input" not in Text.from_ansi(result.stderr).plain
 
 
 def test_explain_vex(runner, snapshot, tmp_path):
