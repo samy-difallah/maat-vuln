@@ -18,6 +18,7 @@ from maat_vuln.cli.common import (
     print_fields,
     priority_label,
     read_vex,
+    refuse_file_name,
     resolve_snapshot,
     timestamp,
 )
@@ -236,6 +237,7 @@ def explain(
     one is fetched when the cache has none, or with --max-age when the
     latest is too old.
     """
+    refuse_file_name(vuln_id, "ID")
     component = Component(purl=purl) if purl else None
     with library_warnings(), fail_cleanly():
         finding = Finding(id=vuln_id, component=component)

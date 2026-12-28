@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
@@ -47,6 +48,7 @@ HOUR = timedelta(hours=1)
 COMMAND_LINE = "COMMANDLINE"
 # Name Click gives the stream it opens for the '-' file argument.
 STDIN_NAME = "<stdin>"
+JSON_SUFFIX = ".json"
 # The library logs under this logger and never configures handlers.
 LIBRARY_LOGGER = "maat_vuln"
 logger = logging.getLogger(__name__)
@@ -134,6 +136,33 @@ def library_warnings(quiet: bool = False) -> Iterator[None]:
         yield
     finally:
         library.removeHandler(handler)
+
+
+def refuse_file_name(vuln_id: str, param_hint: str, advice: str = "") -> None:
+    """Refuse a file name given as a vulnerability ID.
+
+    The contract takes any text as an ID, so a file name would come out
+    as an unscored vulnerability, without any error.
+
+    Args:
+        vuln_id: ID as the user typed it.
+        param_hint: Argument the message names.
+        advice: What to do instead, ending the message.
+
+    Raises:
+        typer.BadParameter: the ID is an existing file, contains a
+            slash or ends in ``.json``.
+    """
+    if (
+        "/" in vuln_id
+        or vuln_id.lower().endswith(JSON_SUFFIX)
+        # Path.is_file raises on a text too long for a file name.
+        or os.path.isfile(vuln_id)
+    ):
+        raise typer.BadParameter(
+            f"'{vuln_id}' is a file name, not a vulnerability ID{advice}",
+            param_hint=param_hint,
+        )
 
 
 def read_vex(documents: list[typer.FileText]) -> list[VexStatement]:

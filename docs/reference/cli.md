@@ -26,7 +26,7 @@ Rank vulnerabilities by priority, `CRITICAL` first. IDs and `--input` documents 
 
 | Option | Variable | Effect |
 |---|---|---|
-| `IDS...` | | vulnerability IDs: CVE, GHSA… |
+| `IDS...` | | vulnerability IDs: CVE, GHSA…; a [file name](../guides/inputs.md#ids) is refused |
 | `--input FILE` | | JSON document in a [supported format](../guides/sca-tools.md), `-` for stdin (at most once); repeat to combine several |
 | `--vex FILE` | | [VEX](../guides/vex.md) document in a supported format, `-` for stdin (at most once, and not with `--input -`); repeat to combine several |
 | `--format table\|json` | `MAAT_FORMAT` | output format, `table` by default |
@@ -51,7 +51,7 @@ Explain the priority of one vulnerability: the rule that matched, its condition,
 
 | Option | Variable | Effect |
 |---|---|---|
-| `ID` | | vulnerability ID, required |
+| `ID` | | vulnerability ID, required; a [file name](../guides/inputs.md#ids) is refused |
 | `--component PURL` | | package URL of the component |
 | `--vex FILE` | | [VEX](../guides/vex.md) document in a supported format, `-` for stdin (at most once); repeat to combine several; a statement applies only with `--component` |
 | `--format table\|json` | `MAAT_FORMAT` | output format, `table` by default |
@@ -89,4 +89,4 @@ stdout holds only the result: the table, the JSON document or the snapshot IDs. 
 |---|---|
 | 0 | success, including when some CVSS lookups failed (their decisions are flagged `cvss_lookup_failed`) |
 | 1 | error: a feed could not be fetched, an input could not be read or parsed, a snapshot is unknown or altered, the config file is invalid |
-| 2 | invalid command line: unknown option, invalid value, incompatible options |
+| 2 | invalid command line: unknown option, invalid value, incompatible options, file name given as an ID |

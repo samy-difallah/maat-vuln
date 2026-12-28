@@ -27,6 +27,7 @@ from maat_vuln.cli.common import (
     library_warnings,
     priority_label,
     read_vex,
+    refuse_file_name,
     resolve_snapshot,
 )
 from maat_vuln.engine import prioritize
@@ -59,6 +60,10 @@ NUMERIC_COLUMNS = frozenset({"EPSS", "Pctl", "CVSS"})
 COMPONENT_COLUMN = "Component"
 VEX_COLUMN = "VEX"
 WRAPPING_COLUMNS = frozenset({COMPONENT_COLUMN, "Rule", "Flags"})
+
+IDS_HINT = "IDS"
+INPUT_ADVICE = "; give a document with --input FILE"
+JSON_OPENINGS = ("{", "[")
 
 LOG_STYLE = "grey70"
 
@@ -107,6 +112,18 @@ def _verbose_steps() -> Iterator[None]:
         library.setLevel(level)
 
 
+def _parse_ids(ids: list[str]) -> list[Finding]:
+    """Turn IDs into findings, refusing file names.
+
+    Raises:
+        typer.BadParameter: an ID is a file name.
+        ValidationError: an ID is invalid.
+    """
+    for vuln_id in ids:
+        refuse_file_name(vuln_id, IDS_HINT, INPUT_ADVICE)
+    return [Finding(id=vuln_id) for vuln_id in ids]
+
+
 def _read_findings(
     ids: list[str], documents: list[typer.FileText]
 ) -> list[Finding]:
@@ -116,8 +133,9 @@ def _read_findings(
     those of the same vulnerability and component.
 
     Raises:
-        typer.BadParameter: stdin given twice as --input, or nothing
-            given and stdin is a terminal.
+        typer.BadParameter: stdin given twice as --input, nothing given
+            and stdin is a terminal, or a file name or JSON document
+            given in place of IDs.
         JSONDecodeError: an input document is not JSON.
         FormatError: an input document is in no supported format.
         ValidationError: an ID or an input document is invalid.
@@ -126,7 +144,7 @@ def _read_findings(
         raise typer.BadParameter(
             "'-' (stdin) can be given only once", param_hint="--input"
         )
-    findings = [Finding(id=vuln_id) for vuln_id in ids]
+    findings = _parse_ids(ids)
     if ids:
         logger.info("IDs from the command line: %d", len(ids))
     for document in documents:
@@ -136,13 +154,16 @@ def _read_findings(
     if not ids and not documents:
         if sys.stdin.isatty():
             raise typer.BadParameter(
-                "give IDs, --input FILE or IDs on stdin", param_hint="IDS"
+                "give IDs, --input FILE or IDs on stdin", param_hint=IDS_HINT
             )
-        findings = [
-            Finding(id=line)
-            for line in sys.stdin.read().splitlines()
-            if line.strip()
-        ]
+        text = sys.stdin.read().strip()
+        if text.startswith(JSON_OPENINGS):
+            raise typer.BadParameter(
+                "stdin holds a JSON document, not IDs; read it with --input -",
+                param_hint=IDS_HINT,
+            )
+        lines = (line.strip() for line in text.splitlines())
+        findings = _parse_ids([line for line in lines if line])
         logger.info("IDs from stdin: %d", len(findings))
     return findings
 
