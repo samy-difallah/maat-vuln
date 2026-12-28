@@ -9,6 +9,7 @@ from pydantic import TypeAdapter
 from maat_vuln.cli import app
 from maat_vuln.feeds import EPSS_URL, KEV_URL
 from maat_vuln.snapshot import (
+    CVSS_CACHE_NAME,
     Manifest,
     RawFeed,
     create_snapshot,
@@ -50,6 +51,40 @@ def test_snapshot_fetch_failure(runner, respx_mock, epss):
     result = runner.invoke(app, ["snapshot", "fetch"])
     assert result.exit_code == 1
     assert result.stderr.startswith("Error: ")
+
+
+def test_snapshot_fetch_unwritable_cache(runner, feeds):
+    """A cache that cannot be written fails with a message."""
+    default_root().parent.mkdir(parents=True)
+    default_root().touch()
+    result = runner.invoke(app, ["snapshot", "fetch"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert result.stderr.startswith(
+        f"Error: cannot write a snapshot in {default_root()}: "
+    )
+
+
+@pytest.mark.parametrize(
+    "args", [["list"], ["show"], ["prune", "--keep", "0"]]
+)
+def test_unreadable_snapshots(runner, args):
+    """A snapshot directory that cannot be read fails with a message."""
+    default_root().parent.mkdir(parents=True)
+    default_root().touch()
+    result = runner.invoke(app, ["snapshot", *args])
+    assert result.exit_code == 1
+    assert result.stderr.startswith(f"Error: cannot read {default_root()}: ")
+
+
+@pytest.mark.parametrize("command", ["list", "show"])
+def test_unreadable_cvss_cache(runner, snapshot, command):
+    """A CVSS cache that cannot be read fails with a message."""
+    path = snapshot.path / CVSS_CACHE_NAME
+    path.mkdir()
+    result = runner.invoke(app, ["snapshot", command])
+    assert result.exit_code == 1
+    assert result.stderr.startswith(f"Error: cannot read {path}: ")
 
 
 @pytest.mark.parametrize("given", [False, True])

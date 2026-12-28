@@ -137,6 +137,7 @@ def _read_findings(
             and stdin is a terminal, or a file name or JSON document
             given in place of IDs.
         JSONDecodeError: an input document is not JSON.
+        UnicodeDecodeError: an input document is not UTF-8.
         FormatError: an input document is in no supported format.
         ValidationError: an ID or an input document is invalid.
     """

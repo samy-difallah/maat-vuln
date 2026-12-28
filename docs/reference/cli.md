@@ -88,5 +88,5 @@ stdout holds only the result: the table, the JSON document or the snapshot IDs. 
 | Exit code | Meaning |
 |---|---|
 | 0 | success, including when some CVSS lookups failed (their decisions are flagged `cvss_lookup_failed`) |
-| 1 | error: a feed could not be fetched, an input could not be read or parsed, a snapshot is unknown or altered, the config file is invalid |
+| 1 | error: a feed could not be fetched, an input could not be read or parsed, a snapshot is unknown or altered, the cache cannot be read or written, the config file is invalid |
 | 2 | invalid command line: unknown option, invalid value, incompatible options, file name given as an ID |

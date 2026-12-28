@@ -11,7 +11,11 @@ from maat_vuln.cli import app
 from maat_vuln.engine import prioritize
 from maat_vuln.feeds import CVSS_LOOKUP_URL, EPSS_URL, KEV_URL
 from maat_vuln.models import Report
-from maat_vuln.snapshot import default_root, latest_snapshot
+from maat_vuln.snapshot import (
+    CVSS_CACHE_NAME,
+    default_root,
+    latest_snapshot,
+)
 
 IN_KEV = "CVE-2026-106931"
 XZ = "CVE-2024-3094"
@@ -601,6 +605,31 @@ def test_invalid_input(runner, snapshot, args, stdin, message):
     result = runner.invoke(app, ["rank", *args], input=stdin)
     assert result.exit_code == 1
     assert result.stderr == message + "\n"
+
+
+@pytest.mark.parametrize("option", ["--input", "--vex"])
+def test_input_not_utf8(runner, snapshot, tmp_path, option):
+    """A document in another encoding fails with a message."""
+    document = tmp_path / "utf16.json"
+    document.write_text("{}", encoding="utf-16")
+    result = runner.invoke(app, ["rank", GHSA, option, str(document)])
+    assert result.exit_code == 1
+    assert result.stderr == (
+        "Error: invalid input, not UTF-8 text: invalid start byte at"
+        " position 0\n"
+    )
+
+
+def test_unwritable_cvss_cache(runner, snapshot, respx_mock, cvss_answer):
+    """CVSS lookups that cannot be cached fail with a message."""
+    respx_mock.post(CVSS_LOOKUP_URL).respond(200, json=cvss_answer)
+    path = snapshot.path / CVSS_CACHE_NAME
+    # A dangling link reads as no cache yet, then refuses the write.
+    path.symlink_to("missing/target")
+    result = runner.invoke(app, ["rank", "CVE-2021-44228"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert result.stderr.startswith(f"Error: cannot write {path}: ")
 
 
 def rank_three(runner, *args, env=None):
