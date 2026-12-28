@@ -149,7 +149,10 @@ forbidden_modules = [
     "maat_vuln.feeds.http",
     "maat_vuln.feeds.kev",
 ]
-ignore_imports = ["maat_vuln.feeds -> maat_vuln.feeds.*"]
+ignore_imports = [
+    "maat_vuln.feeds -> maat_vuln.feeds.*",
+    "maat_vuln.feeds.** -> maat_vuln.feeds.*",
+]
 
 [[tool.importlinter.contracts]]
 name = "Import engine from maat_vuln.engine, not its submodules"
@@ -201,7 +204,10 @@ forbidden_modules = [
     "maat_vuln.cli.rank",
     "maat_vuln.cli.snapshot",
 ]
-ignore_imports = ["maat_vuln.cli -> maat_vuln.cli.*"]
+ignore_imports = [
+    "maat_vuln.cli -> maat_vuln.cli.*",
+    "maat_vuln.cli.** -> maat_vuln.cli.*",
+]
 
 [tool.pytest.ini_options]
 addopts = [
