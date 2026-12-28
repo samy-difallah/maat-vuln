@@ -83,7 +83,7 @@ List the input formats of the installed adapters, one name per line, sorted. For
 
 ## Output and exit codes
 
-stdout holds only the result: the table, the JSON document or the snapshot IDs. Progress, warnings and errors go to stderr.
+stdout holds only the result: the table, the JSON document or the snapshot IDs. Progress, warnings and errors go to stderr. An error in an `--input` or `--vex` document names the file at fault, `<stdin>` for `-`.
 
 | Exit code | Meaning |
 |---|---|
