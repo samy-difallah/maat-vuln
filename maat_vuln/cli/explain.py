@@ -239,6 +239,7 @@ def explain(
     """Explain the priority of one vulnerability: rule and signals.
 
     --vex documents may suppress it, if --component names its purl.
+
     The latest snapshot is used unless --snapshot or --refresh is given;
     one is fetched when the cache has none, or with --max-age when the
     latest is too old.

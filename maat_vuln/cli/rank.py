@@ -394,12 +394,16 @@ def rank(
     IDs and --input documents, in any supported formats, are ranked
     together; findings of the same vulnerability and component merge.
     With no IDs and no --input, IDs are read from stdin, one per line.
+
     --vex documents suppress the findings they declare not affected or
     fixed: they keep their priority but come last.
+
     The latest snapshot is used unless --snapshot or --refresh is given;
     one is fetched when the cache has none, or with --max-age when the
-    latest is too old. --min-priority and --top select the decisions
-    shown, suppressed ones left out; the summary counts them all.
+    latest is too old.
+
+    --min-priority and --top select the decisions shown, suppressed ones
+    left out; the summary counts them all.
     """
     if quiet and verbose:
         raise typer.BadParameter(
