@@ -21,6 +21,7 @@ from maat_vuln.cli.common import (
     LIBRARY_LOGGER,
     PRIORITY_STYLES,
     STDIN_NAME,
+    FormatOption,
     OutputFormat,
     VexOption,
     fail_cleanly,
@@ -328,18 +329,18 @@ def rank(
         list[typer.FileText] | None,
         typer.Option(
             "--input",
+            metavar="FILE",
             help="JSON input document in a supported format, '-' for stdin;"
             " repeat to combine several.",
         ),
     ] = None,
     vex_documents: VexOption = None,
-    output: Annotated[
-        OutputFormat,
-        typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
-    ] = OutputFormat.TABLE,
+    output: FormatOption = OutputFormat.TABLE,
     snapshot_id: Annotated[
         str | None,
-        typer.Option("--snapshot", help="Snapshot ID to rank against."),
+        typer.Option(
+            "--snapshot", metavar="ID", help="Snapshot ID to rank against."
+        ),
     ] = None,
     refresh: Annotated[
         bool,
@@ -359,6 +360,7 @@ def rank(
         int,
         typer.Option(
             min=1,
+            metavar="N",
             envvar="MAAT_CONCURRENCY",
             help="Maximum simultaneous CVSS lookups.",
         ),
@@ -366,8 +368,10 @@ def rank(
     min_priority: Annotated[
         MinPriority | None,
         typer.Option(
+            metavar="PRIORITY",
             envvar="MAAT_MIN_PRIORITY",
-            help="Keep the decisions of this priority or above.",
+            help="Keep the decisions of this priority or above:"
+            f" {', '.join(PRIORITIES[:-1])} or {PRIORITIES[-1]}.",
         ),
     ] = None,
     top: Annotated[
