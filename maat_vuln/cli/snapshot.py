@@ -1,5 +1,6 @@
 """``maat snapshot``: fetch a snapshot of the feeds, list, show or delete."""
 
+import shlex
 from typing import Annotated
 
 import typer
@@ -29,12 +30,20 @@ from maat_vuln.snapshot import (
 )
 
 FEED_INDENT = "  "
-EMPTY_CACHE = "no snapshot in cache, run maat snapshot fetch"
 
 
 def _versions(version: dict[str, str]) -> Text:
     """Word a feed's version info on one line: ``key value, ...``."""
     return Text(", ".join(f"{k} {v}" for k, v in version.items()))
+
+
+def _fetch_command(ctx: typer.Context) -> str:
+    """Write the command that fetches a snapshot into the cache in use."""
+    cache_dir = ctx.find_root().params["cache_dir"]
+    # Repeated even when a config file sets it: without the --config of
+    # this run, the copied command would fill another cache.
+    options = [] if cache_dir is None else ["--cache-dir", str(cache_dir)]
+    return shlex.join(["maat", *options, "snapshot", "fetch"])
 
 
 def snapshot_fetch(ctx: typer.Context) -> None:
@@ -100,7 +109,9 @@ def snapshot_show(
             else load_snapshot(snapshot_id, ctx.obj)
         )
     if snapshot is None:
-        typer.echo(f"Error: {EMPTY_CACHE}", err=True)
+        typer.echo(
+            f"Error: no snapshot in cache, run {_fetch_command(ctx)}", err=True
+        )
         raise typer.Exit(EXIT_ERROR)
     if output is OutputFormat.JSON:
         typer.echo(snapshot.manifest.model_dump_json(indent=2))
@@ -146,7 +157,9 @@ def snapshot_list(
             _print_list(snapshots)
     else:
         # Not an error: an empty list is a valid answer.
-        typer.echo(EMPTY_CACHE.capitalize(), err=True)
+        typer.echo(
+            f"No snapshot in cache, run {_fetch_command(ctx)}", err=True
+        )
 
 
 def snapshot_prune(

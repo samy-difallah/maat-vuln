@@ -127,6 +127,19 @@ def test_snapshot_show_empty_cache(runner):
     assert "run maat snapshot fetch" in result.stderr
 
 
+@pytest.mark.parametrize("command", ["show", "list"])
+def test_empty_cache_dir(runner, tmp_path, command):
+    """The hint to fetch a snapshot fills the cache directory in use."""
+    cache_dir = tmp_path / "My Cache"
+    result = runner.invoke(
+        app, ["--cache-dir", str(cache_dir), "snapshot", command]
+    )
+    assert result.stderr.endswith(
+        "o snapshot in cache,"
+        f" run maat --cache-dir '{cache_dir}' snapshot fetch\n"
+    )
+
+
 def test_snapshot_show_unknown(runner, snapshot):
     """An unknown snapshot ID fails with a message."""
     result = runner.invoke(app, ["snapshot", "show", UNKNOWN_SNAPSHOT])
