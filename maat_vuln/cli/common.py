@@ -74,6 +74,11 @@ def message(error: Exception) -> str:
     """Word an error in one line, validation errors as ``field: reason``."""
     if isinstance(error, json.JSONDecodeError):
         return f"invalid JSON input: {error}"
+    if isinstance(error, UnicodeDecodeError):
+        return (
+            f"invalid input, not {error.encoding.upper()} text:"
+            f" {error.reason} at position {error.start}"
+        )
     if not isinstance(error, ValidationError):
         return str(error)
     # Pydantic's own text spans lines, with its error types and doc URLs.
@@ -105,6 +110,7 @@ def fail_cleanly(quiet: bool = False) -> Iterator[None]:
         FetchError,
         FormatError,
         json.JSONDecodeError,
+        UnicodeDecodeError,
     ) as error:
         if not quiet:
             typer.echo(f"Error: {message(error)}", err=True)
@@ -171,6 +177,7 @@ def read_vex(documents: list[typer.FileText]) -> list[VexStatement]:
     Raises:
         typer.BadParameter: stdin given twice as --vex.
         JSONDecodeError: a VEX document is not JSON.
+        UnicodeDecodeError: a VEX document is not UTF-8.
         FormatError: a VEX document is in no supported format.
         ValidationError: a VEX document is invalid.
     """
@@ -193,6 +200,7 @@ def fetch_with_status(root: Path, status: bool = True) -> Snapshot:
 
     Raises:
         FetchError: a feed could not be fetched.
+        SnapshotError: the snapshot could not be written.
     """
     with (
         Console(stderr=True).status(FETCH_STATUS) if status else nullcontext()
@@ -225,7 +233,8 @@ def resolve_snapshot(
     Raises:
         typer.BadParameter: --snapshot, --refresh and a typed
             --max-age are combined.
-        SnapshotError: the snapshot is unknown or inconsistent.
+        SnapshotError: the snapshot is unknown or inconsistent, or the
+            cache cannot be read or written.
         FetchError: a feed could not be fetched.
     """
     if snapshot_id is not None and refresh:

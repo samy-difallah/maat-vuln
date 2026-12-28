@@ -107,7 +107,8 @@ def snapshot_show(
     if output is OutputFormat.JSON:
         typer.echo(snapshot.manifest.model_dump_json(indent=2))
     else:
-        _print_snapshot(snapshot)
+        with fail_cleanly():
+            _print_snapshot(snapshot)
 
 
 def _print_list(snapshots: list[Snapshot]) -> None:
@@ -140,12 +141,14 @@ def snapshot_list(
     ] = OutputFormat.TABLE,
 ) -> None:
     """List the snapshots of the cache, newest first."""
-    snapshots = list_snapshots(ctx.obj)
+    with fail_cleanly():
+        snapshots = list_snapshots(ctx.obj)
     if output is OutputFormat.JSON:
         manifests = [snapshot.manifest for snapshot in snapshots]
         typer.echo(TypeAdapter(list[Manifest]).dump_json(manifests, indent=2))
     elif snapshots:
-        _print_list(snapshots)
+        with fail_cleanly():
+            _print_list(snapshots)
     else:
         # Not an error: an empty list is a valid answer.
         typer.echo(EMPTY_CACHE.capitalize(), err=True)
