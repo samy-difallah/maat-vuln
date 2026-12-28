@@ -141,7 +141,8 @@ async def aprioritize(
     fixed; a suppressed finding keeps the priority the policy gives it.
 
     Raises:
-        SnapshotError: a feed file of the snapshot is missing or altered.
+        SnapshotError: a feed file of the snapshot is missing or altered,
+            or its CVSS cache cannot be read or written.
     """
     findings = list(findings)
     merged = merge_findings(findings)
@@ -243,6 +244,7 @@ async def afetch_snapshot(root: Path | None = None) -> Snapshot:
 
     Raises:
         FetchError: a feed could not be fetched or is malformed.
+        SnapshotError: the snapshot could not be written.
     """
     logger.info("Fetching the KEV and EPSS feeds")
     async with HttpClient() as client:
@@ -282,7 +284,8 @@ def prioritize(
 
     Raises:
         RuntimeError: called from a running event loop.
-        SnapshotError: a feed file of the snapshot is missing or altered.
+        SnapshotError: a feed file of the snapshot is missing or altered,
+            or its CVSS cache cannot be read or written.
     """
     return _run(
         lambda: aprioritize(findings, snapshot, concurrency, vex),
@@ -296,5 +299,6 @@ def fetch_snapshot(root: Path | None = None) -> Snapshot:
     Raises:
         RuntimeError: called from a running event loop.
         FetchError: a feed could not be fetched or is malformed.
+        SnapshotError: the snapshot could not be written.
     """
     return _run(lambda: afetch_snapshot(root), "afetch_snapshot")
