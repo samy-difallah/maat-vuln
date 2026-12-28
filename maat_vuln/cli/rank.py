@@ -81,9 +81,15 @@ class _StepHandler(logging.Handler):
         """Print to ``console``, which colours only on a terminal."""
         super().__init__()
         self._console = console
+        self._started = False
 
     def emit(self, record: logging.LogRecord) -> None:
         """Print the record's message, never wrapped, as plain text."""
+        if not self._started:
+            # A blank line first, as the report starts with one; not
+            # sooner, as a usage error may come before any step.
+            self._console.print()
+            self._started = True
         # Unwrapped, so URLs and IDs copy in one piece.
         self._console.print(
             self.format(record),
@@ -98,10 +104,7 @@ class _StepHandler(logging.Handler):
 @contextmanager
 def _verbose_steps() -> Iterator[None]:
     """Print every processing step of the library while in the block."""
-    console = Console(stderr=True)
-    # A blank line first, as the report starts with one.
-    console.print()
-    handler = _StepHandler(console)
+    handler = _StepHandler(Console(stderr=True))
     library = logging.getLogger(LIBRARY_LOGGER)
     level = library.level
     library.addHandler(handler)

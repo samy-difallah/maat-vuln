@@ -420,6 +420,7 @@ def test_verbose(runner, feeds, respx_mock, cvss_answer):
     logs = result.stderr.splitlines()
     # A blank line first, as the report starts with one.
     assert logs[0] == ""
+    assert "" not in logs[1:]
     assert in_order(
         logs,
         [
@@ -447,6 +448,13 @@ def test_verbose(runner, feeds, respx_mock, cvss_answer):
     ), logs
     for url in (KEV_URL, EPSS_URL):
         assert any(line.startswith(f"GET {url}: HTTP 200") for line in logs)
+
+
+def test_verbose_usage_error(runner):
+    """A run refused before any step prints no blank line first."""
+    result = runner.invoke(app, ["rank", "-v", "findings.json"])
+    assert result.exit_code == EXIT_USAGE
+    assert result.stderr.startswith("Usage: ")
 
 
 def test_verbose_colour(runner, snapshot, monkeypatch):
