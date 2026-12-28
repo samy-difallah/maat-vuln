@@ -57,6 +57,7 @@ VexOption = Annotated[
     list[typer.FileText] | None,
     typer.Option(
         "--vex",
+        metavar="FILE",
         help="VEX document in a supported format, '-' for stdin; repeat"
         " to combine several.",
     ),
@@ -68,6 +69,17 @@ class OutputFormat(StrEnum):
 
     TABLE = "table"
     JSON = "json"
+
+
+FormatOption = Annotated[
+    OutputFormat,
+    typer.Option(
+        "--format",
+        metavar="[table|json]",
+        envvar="MAAT_FORMAT",
+        help="Output format.",
+    ),
+]
 
 
 def message(error: Exception) -> str:

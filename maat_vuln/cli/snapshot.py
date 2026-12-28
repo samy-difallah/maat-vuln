@@ -10,6 +10,7 @@ from rich.text import Text
 from maat_vuln.cli.common import (
     EXIT_ERROR,
     GREY,
+    FormatOption,
     OutputFormat,
     fail_cleanly,
     fetch_with_status,
@@ -87,12 +88,9 @@ def snapshot_show(
     ctx: typer.Context,
     snapshot_id: Annotated[
         str | None,
-        typer.Argument(metavar="[ID]", help="Snapshot ID, latest if none."),
+        typer.Argument(metavar="ID", help="Snapshot ID, latest if none."),
     ] = None,
-    output: Annotated[
-        OutputFormat,
-        typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
-    ] = OutputFormat.TABLE,
+    output: FormatOption = OutputFormat.TABLE,
 ) -> None:
     """Show a snapshot's manifest: its feeds, versions and hashes."""
     with fail_cleanly():
@@ -135,10 +133,7 @@ def _print_list(snapshots: list[Snapshot]) -> None:
 
 def snapshot_list(
     ctx: typer.Context,
-    output: Annotated[
-        OutputFormat,
-        typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
-    ] = OutputFormat.TABLE,
+    output: FormatOption = OutputFormat.TABLE,
 ) -> None:
     """List the snapshots of the cache, newest first."""
     with fail_cleanly():
