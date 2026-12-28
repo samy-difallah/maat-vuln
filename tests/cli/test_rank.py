@@ -420,6 +420,7 @@ def test_verbose(runner, feeds, respx_mock, cvss_answer):
     logs = result.stderr.splitlines()
     # A blank line first, as the report starts with one.
     assert logs[0] == ""
+    assert "" not in logs[1:]
     assert in_order(
         logs,
         [
@@ -447,6 +448,13 @@ def test_verbose(runner, feeds, respx_mock, cvss_answer):
     ), logs
     for url in (KEV_URL, EPSS_URL):
         assert any(line.startswith(f"GET {url}: HTTP 200") for line in logs)
+
+
+def test_verbose_usage_error(runner):
+    """A run refused before any step prints no blank line first."""
+    result = runner.invoke(app, ["rank", "-v", "findings.json"])
+    assert result.exit_code == EXIT_USAGE
+    assert result.stderr.startswith("Usage: ")
 
 
 def test_verbose_colour(runner, snapshot, monkeypatch):
@@ -583,19 +591,19 @@ def test_unsupported_schema_version(runner, snapshot):
         (
             ["--input", "-"],
             json.dumps({"findings": [{"id": GHSA, "aliases": ["CVE-1"]}]}),
-            "Error: findings.0.aliases.0: malformed CVE ID CVE-1,"
+            "Error: <stdin>: findings.0.aliases.0: malformed CVE ID CVE-1,"
             " expected CVE-YYYY-NNNN",
         ),
         (
             ["--input", "-"],
             json.dumps({"unknown": []}),
-            "Error: unrecognized input format,"
+            "Error: <stdin>: unrecognized input format,"
             " supported: cyclonedx, grype, maat, osv-scanner, trivy",
         ),
         (
             ["--input", "-"],
             "CVE-2024-0001",
-            "Error: invalid JSON input: Expecting value:"
+            "Error: <stdin>: invalid JSON input: Expecting value:"
             " line 1 column 1 (char 0)",
         ),
     ],
@@ -607,6 +615,30 @@ def test_invalid_input(runner, snapshot, args, stdin, message):
     assert result.stderr == message + "\n"
 
 
+def test_error_colour(runner, monkeypatch):
+    """A terminal shows ``Error:`` in red and the message as it is."""
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    result = runner.invoke(app, ["rank", "CVE-1"])
+    assert result.exit_code == 1
+    assert result.stderr == (
+        "\x1b[1;31mError:\x1b[0m id: malformed CVE ID CVE-1,"
+        " expected CVE-YYYY-NNNN\n"
+    )
+
+
+def test_invalid_input_among_several(runner, snapshot, tmp_path):
+    """With several documents, the error names the one at fault."""
+    valid = tmp_path / "valid.json"
+    valid.write_text(IN_KEV_DOCUMENT)
+    broken = tmp_path / "broken.json"
+    broken.write_text("{")
+    result = runner.invoke(
+        app, ["rank", "--input", str(valid), "--input", str(broken)]
+    )
+    assert result.exit_code == 1
+    assert result.stderr.startswith(f"Error: {broken}: invalid JSON input: ")
+
+
 @pytest.mark.parametrize("option", ["--input", "--vex"])
 def test_input_not_utf8(runner, snapshot, tmp_path, option):
     """A document in another encoding fails with a message."""
@@ -615,8 +647,8 @@ def test_input_not_utf8(runner, snapshot, tmp_path, option):
     result = runner.invoke(app, ["rank", GHSA, option, str(document)])
     assert result.exit_code == 1
     assert result.stderr == (
-        "Error: invalid input, not UTF-8 text: invalid start byte at"
-        " position 0\n"
+        f"Error: {document}: invalid input, not UTF-8 text: invalid start"
+        " byte at position 0\n"
     )
 
 
@@ -934,7 +966,8 @@ def test_vex_unrecognized(runner, snapshot, tmp_path):
     result = runner.invoke(app, ["rank", IN_KEV, "--vex", str(path)])
     assert result.exit_code == 1
     assert result.stderr == (
-        "Error: unrecognized VEX format, supported: csaf, cyclonedx, openvex\n"
+        f"Error: {path}: unrecognized VEX format,"
+        " supported: csaf, cyclonedx, openvex\n"
     )
 
 

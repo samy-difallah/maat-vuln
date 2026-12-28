@@ -1,6 +1,5 @@
 """``maat rank``: rank vulnerabilities by priority, as a table or JSON."""
 
-import json
 import logging
 import sys
 from collections.abc import Iterator
@@ -27,6 +26,7 @@ from maat_vuln.cli.common import (
     fail_cleanly,
     library_warnings,
     priority_label,
+    read_document,
     read_vex,
     refuse_file_name,
     resolve_snapshot,
@@ -81,9 +81,15 @@ class _StepHandler(logging.Handler):
         """Print to ``console``, which colours only on a terminal."""
         super().__init__()
         self._console = console
+        self._started = False
 
     def emit(self, record: logging.LogRecord) -> None:
         """Print the record's message, never wrapped, as plain text."""
+        if not self._started:
+            # A blank line first, as the report starts with one; not
+            # sooner, as a usage error may come before any step.
+            self._console.print()
+            self._started = True
         # Unwrapped, so URLs and IDs copy in one piece.
         self._console.print(
             self.format(record),
@@ -98,10 +104,7 @@ class _StepHandler(logging.Handler):
 @contextmanager
 def _verbose_steps() -> Iterator[None]:
     """Print every processing step of the library while in the block."""
-    console = Console(stderr=True)
-    # A blank line first, as the report starts with one.
-    console.print()
-    handler = _StepHandler(console)
+    handler = _StepHandler(Console(stderr=True))
     library = logging.getLogger(LIBRARY_LOGGER)
     level = library.level
     library.addHandler(handler)
@@ -137,10 +140,8 @@ def _read_findings(
         typer.BadParameter: stdin given twice as --input, nothing given
             and stdin is a terminal, or a file name or JSON document
             given in place of IDs.
-        JSONDecodeError: an input document is not JSON.
-        UnicodeDecodeError: an input document is not UTF-8.
-        FormatError: an input document is in no supported format.
-        ValidationError: an ID or an input document is invalid.
+        DocumentError: an input document cannot be read.
+        ValidationError: an ID is invalid.
     """
     if [document.name for document in documents].count(STDIN_NAME) > 1:
         raise typer.BadParameter(
@@ -150,7 +151,7 @@ def _read_findings(
     if ids:
         logger.info("IDs from the command line: %d", len(ids))
     for document in documents:
-        found = load_findings(json.loads(document.read()))
+        found = read_document(document, load_findings)
         logger.info("Findings from %s: %d", document.name, len(found))
         findings += found
     if not ids and not documents:
