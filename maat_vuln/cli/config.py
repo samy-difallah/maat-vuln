@@ -18,6 +18,7 @@ from maat_vuln.cli.common import (
     STALE_AFTER,
     STALE_AFTER_KEY,
     message,
+    print_error,
 )
 from maat_vuln.models import Priority
 
@@ -50,7 +51,7 @@ def _read(path: Path) -> Config:
     # ValueError covers TOMLDecodeError, UnicodeDecodeError and
     # ValidationError, which message() words field by field.
     except (OSError, ValueError) as error:
-        typer.echo(f"Error: {path}: {message(error)}", err=True)
+        print_error(f"{path}: {message(error)}")
         raise typer.Exit(EXIT_ERROR) from error
 
 

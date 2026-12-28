@@ -607,6 +607,17 @@ def test_invalid_input(runner, snapshot, args, stdin, message):
     assert result.stderr == message + "\n"
 
 
+def test_error_colour(runner, monkeypatch):
+    """A terminal shows ``Error:`` in red and the message as it is."""
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    result = runner.invoke(app, ["rank", "CVE-1"])
+    assert result.exit_code == 1
+    assert result.stderr == (
+        "\x1b[1;31mError:\x1b[0m id: malformed CVE ID CVE-1,"
+        " expected CVE-YYYY-NNNN\n"
+    )
+
+
 def test_invalid_input_among_several(runner, snapshot, tmp_path):
     """With several documents, the error names the one at fault."""
     valid = tmp_path / "valid.json"

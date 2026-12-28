@@ -31,6 +31,7 @@ EXIT_ERROR = 1
 VALUE_ERROR_PREFIX = "Value error, "
 DISPLAY_TIMESTAMP = "%Y-%m-%dT%H:%M:%SZ"
 GREY = "bright_black"
+ERROR_STYLE = "bold red"
 PRIORITY_STYLES = {
     "CRITICAL": "bold red",
     "HIGH": "dark_orange",
@@ -111,6 +112,14 @@ def message(error: Exception) -> str:
     )
 
 
+def print_error(text: str) -> None:
+    """Print an error on stderr, after ``Error:`` in red on a terminal."""
+    # Soft wrap, so a path or a command copies in one piece.
+    Console(stderr=True).print(
+        Text.assemble(("Error:", ERROR_STYLE), f" {text}"), soft_wrap=True
+    )
+
+
 @contextmanager
 def fail_cleanly(quiet: bool = False) -> Iterator[None]:
     """Turn expected errors into a message on stderr and exit code 1.
@@ -127,7 +136,7 @@ def fail_cleanly(quiet: bool = False) -> Iterator[None]:
         DocumentError,
     ) as error:
         if not quiet:
-            typer.echo(f"Error: {message(error)}", err=True)
+            print_error(message(error))
         raise typer.Exit(EXIT_ERROR) from error
 
 

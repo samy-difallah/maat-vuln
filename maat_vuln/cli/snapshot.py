@@ -15,6 +15,7 @@ from maat_vuln.cli.common import (
     OutputFormat,
     fail_cleanly,
     fetch_with_status,
+    print_error,
     print_fields,
     timestamp,
 )
@@ -109,9 +110,7 @@ def snapshot_show(
             else load_snapshot(snapshot_id, ctx.obj)
         )
     if snapshot is None:
-        typer.echo(
-            f"Error: no snapshot in cache, run {_fetch_command(ctx)}", err=True
-        )
+        print_error(f"no snapshot in cache, run {_fetch_command(ctx)}")
         raise typer.Exit(EXIT_ERROR)
     if output is OutputFormat.JSON:
         typer.echo(snapshot.manifest.model_dump_json(indent=2))
