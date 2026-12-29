@@ -142,7 +142,7 @@ async def test_concurrency_capped_per_host(respx_mock):
         in_flight[host] -= 1
         return httpx.Response(200)
 
-    respx_mock.get(host__in=list(in_flight)).mock(side_effect=slow)
+    respx_mock.get(host__in=tuple(in_flight)).mock(side_effect=slow)
     urls = [f"https://{host}/x" for host in in_flight for _ in range(4)]
     async with HttpClient(concurrency=2) as client:
         await asyncio.gather(*(client.get(url) for url in urls))

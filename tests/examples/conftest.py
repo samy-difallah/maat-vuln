@@ -1,19 +1,17 @@
-"""Fixtures for the example tests: an isolated cache, a snapshot, no CVSS.
+"""Fixtures for the example tests: an isolated cache and a snapshot.
 
 ``kev.json`` and ``epss.csv`` are the real feeds of 2026-11-01, trimmed to
 the CVEs of the examples.
 """
 
 import gzip
-import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-import httpx
 import pytest
 from typer.testing import CliRunner
 
-from maat_vuln.feeds import CVSS_LOOKUP_URL, EPSS_FILENAME, KEV_FILENAME
+from maat_vuln.feeds import EPSS_FILENAME, KEV_FILENAME
 from maat_vuln.snapshot import RawFeed, create_snapshot, default_root
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -52,18 +50,6 @@ def snapshot(cache):
         ],
         root=default_root(),
     )
-
-
-@pytest.fixture(autouse=True)
-def no_cvss(respx_mock):
-    """Answer every CVSS lookup with no result, so no test needs network."""
-
-    def answer(request):
-        ids = json.loads(request.content)["ids"]
-        data = [{"id": id_, "vulnerability": None} for id_ in ids]
-        return httpx.Response(200, json={"data": data})
-
-    respx_mock.post(CVSS_LOOKUP_URL).mock(side_effect=answer)
 
 
 @pytest.fixture
