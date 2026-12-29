@@ -16,6 +16,14 @@ A suppressed finding is not dropped: the policy still gives it its priority, rul
 - the table shows its VEX status in a `VEX` column, and `maat explain` shows the statement and the document it comes from;
 - in JSON, its decision carries [`suppressed_by`](../reference/json.md#suppression).
 
+For instance, with the OpenVEX document of the examples:
+
+```sh
+maat explain CVE-2023-44487 --component pkg:golang/golang.org/x/net@v0.7.0 --vex vex/openvex.json
+```
+
+[![maat explain with a VEX document: CVE-2023-44487 stays CRITICAL but is suppressed as not_affected, with the justification, the impact statement and the VEX document it comes from](../assets/terminal/explain-vex.svg)](../assets/terminal/explain-vex.svg)
+
 ## Supported formats
 
 | Format | Documents |

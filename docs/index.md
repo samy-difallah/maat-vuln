@@ -9,15 +9,7 @@ Verdicts rest on two public sources of exploitation data:
 
 CVSS comes in as a secondary signal. It is taken from the input when the scanner supplies it, and otherwise looked up in [CIRCL Vulnerability-Lookup](https://vulnerability.circl.lu/).
 
-```console
-$ maat rank CVE-2021-44228 CVE-2023-4863 CVE-2020-1747 CVE-2019-10744
-Priority       ID              KEV     EPSS   Pctl  CVSS  Rule      Flags
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-CRITICAL (P1)  CVE-2021-44228  yes  0.99999  1.000  10.0  p1.kev    -
-CRITICAL (P1)  CVE-2023-4863   yes  0.99979  1.000   8.8  p1.kev    -
-MEDIUM (P3)    CVE-2020-1747   no   0.05442  0.929   9.8  p3.watch  -
-MEDIUM (P3)    CVE-2019-10744  no   0.05006  0.924   9.1  p3.watch  -
-```
+[![maat rank on six vulnerability IDs: a table sorted from CRITICAL to unscored, with the KEV, EPSS and CVSS values, the rule that matched and the missing signals of each](assets/terminal/rank.svg)](assets/terminal/rank.svg)
 
 ## What sets it apart
 
