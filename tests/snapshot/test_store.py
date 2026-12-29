@@ -110,6 +110,39 @@ def test_load_unknown_snapshot(tmp_path, snapshot_id):
         load_snapshot(snapshot_id, tmp_path)
 
 
+def test_unreadable_files(tmp_path):
+    """A file that cannot be read is an error, never taken for missing.
+
+    A directory in place of a file, or the reverse, fails for any user,
+    root included, unlike permissions.
+    """
+    snapshot = create_snapshot(FEEDS, root=tmp_path)
+    (snapshot.path / CVSS_CACHE_NAME).mkdir()
+    with pytest.raises(SnapshotError, match=f"read .*{CVSS_CACHE_NAME}: "):
+        read_cvss(snapshot)
+    manifest = snapshot.path / MANIFEST_NAME
+    manifest.unlink()
+    manifest.mkdir()
+    with pytest.raises(SnapshotError, match=f"read .*{MANIFEST_NAME}: "):
+        load_snapshot(snapshot.manifest.snapshot_id, tmp_path)
+    root = tmp_path / "file"
+    root.touch()
+    with pytest.raises(SnapshotError, match=f"cannot read {root}: "):
+        list_snapshots(root)
+
+
+def test_unwritable_files(tmp_path):
+    """A snapshot or CVSS cache that cannot be written is an error."""
+    snapshot = create_snapshot(FEEDS, root=tmp_path)
+    (snapshot.path / CVSS_CACHE_NAME).mkdir()
+    with pytest.raises(SnapshotError, match=f"write .*{CVSS_CACHE_NAME}: "):
+        append_cvss(snapshot, [cvss_entry("CVE-2024-0001")])
+    root = tmp_path / "file"
+    root.touch()
+    with pytest.raises(SnapshotError, match=f"write a snapshot in {root}: "):
+        create_snapshot(FEEDS, root=root)
+
+
 def test_load_detects_tampered_manifest(tmp_path):
     """A manifest edited after creation no longer matches its ID."""
     snapshot = create_snapshot(FEEDS, root=tmp_path)
@@ -277,11 +310,11 @@ def test_cvss_cache_first_entry_wins(tmp_path):
 
 
 def test_cvss_cache_skips_torn_lines(tmp_path):
-    """A line cut short by an interrupted write is ignored."""
+    """A line cut short by an interrupted write, or not UTF-8, is ignored."""
     snapshot = create_snapshot(FEEDS, root=tmp_path)
     append_cvss(snapshot, [cvss_entry("CVE-2024-0001", 9.8)])
-    with (snapshot.path / CVSS_CACHE_NAME).open("a") as cache:
-        cache.write('{"id": "CVE-2024-0002", "retr\n')
+    with (snapshot.path / CVSS_CACHE_NAME).open("ab") as cache:
+        cache.write(b'{"id": "CVE-2024-0002", "retr\n\xff\n')
     assert list(read_cvss(snapshot)) == ["CVE-2024-0001"]
 
 

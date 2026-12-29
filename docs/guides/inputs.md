@@ -19,6 +19,8 @@ cat findings.json | maat rank --input -
 
 Any vulnerability ID is accepted: CVE, GHSA, OSV, distribution advisories, internal IDs. IDs are uppercased. An ID that starts with `CVE-` but is not a well-formed CVE ID is an error.
 
+A file name is not an ID: `maat rank` and `maat explain` refuse an ID that is an existing file, contains `/` or ends in `.json`. Give documents with `--input`; without it, a JSON document on stdin is refused too. An internal ID is also refused when the current directory holds a file of that exact name.
+
 A bare ID has no component and no CVSS: its CVSS is looked up when it is a CVE. A GHSA or other non-CVE ID given alone has no CVE alias, so it is `unscored`. To link it to its CVE, use a JSON document with `aliases`.
 
 ## Native JSON document

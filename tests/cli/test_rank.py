@@ -11,11 +11,16 @@ from maat_vuln.cli import app
 from maat_vuln.engine import prioritize
 from maat_vuln.feeds import CVSS_LOOKUP_URL, EPSS_URL, KEV_URL
 from maat_vuln.models import Report
-from maat_vuln.snapshot import default_root, latest_snapshot
+from maat_vuln.snapshot import (
+    CVSS_CACHE_NAME,
+    default_root,
+    latest_snapshot,
+)
 
 IN_KEV = "CVE-2026-106931"
 XZ = "CVE-2024-3094"
 GHSA = "GHSA-JFH8-C2JP-5V3Q"
+INTERNAL = "ACME-SA-2026-001"
 PURL = "pkg:deb/debian/xz-utils@5.6.0"
 UNKNOWN_SNAPSHOT = "0" * 64
 # Click exits with 2 on usage errors.
@@ -41,6 +46,12 @@ class TtyStdin(io.BytesIO):
     def isatty(self):
         """Pretend to be interactive."""
         return True
+
+
+def unboxed(stderr):
+    """Join a usage error that Typer boxes, wraps and may colour."""
+    plain = Text.from_ansi(stderr).plain
+    return " ".join(plain.replace("│", " ").split())
 
 
 def ranked(result):
@@ -198,6 +209,49 @@ def test_stdin_lines(runner, snapshot, respx_mock, cvss_answer):
         input=f"\n{XZ}\n  \n{GHSA.lower()}\n",
     )
     assert ranked(result) == [(XZ, "HIGH"), (GHSA, None)]
+
+
+@pytest.mark.parametrize(
+    ("name", "is_file"),
+    [("ids.txt", True), ("scans/trivy", False), ("Findings.JSON", False)],
+)
+@pytest.mark.parametrize("on_stdin", [False, True])
+def test_file_name_as_id(
+    runner, snapshot, tmp_path, monkeypatch, name, is_file, on_stdin
+):
+    """A file name is refused as an ID, as argument or on stdin."""
+    monkeypatch.chdir(tmp_path)
+    if is_file:
+        (tmp_path / name).touch()
+    result = runner.invoke(
+        app,
+        ["rank"] if on_stdin else ["rank", XZ, name],
+        input=f"{XZ}\n{name}\n" if on_stdin else None,
+    )
+    assert result.exit_code == EXIT_USAGE
+    assert (
+        f"'{name}' is a file name, not a vulnerability ID; give a document"
+        " with --input FILE"
+    ) in unboxed(result.stderr)
+
+
+@pytest.mark.parametrize("document", [IN_KEV_DOCUMENT, "\n[\n]\n"])
+def test_document_as_ids(runner, snapshot, document):
+    """A JSON document on stdin needs --input -, it is no list of IDs."""
+    result = runner.invoke(app, ["rank"], input=document)
+    assert result.exit_code == EXIT_USAGE
+    assert (
+        "stdin holds a JSON document, not IDs; read it with --input -"
+    ) in unboxed(result.stderr)
+
+
+def test_internal_id(runner, snapshot):
+    """Any other text stays a valid ID, however long."""
+    long_id = "A" * 300
+    result = runner.invoke(
+        app, ["rank", "--format", "json", INTERNAL, long_id]
+    )
+    assert ranked(result) == [(long_id, None), (INTERNAL, None)]
 
 
 def test_nothing_to_rank(runner, snapshot, monkeypatch):
@@ -366,6 +420,7 @@ def test_verbose(runner, feeds, respx_mock, cvss_answer):
     logs = result.stderr.splitlines()
     # A blank line first, as the report starts with one.
     assert logs[0] == ""
+    assert "" not in logs[1:]
     assert in_order(
         logs,
         [
@@ -393,6 +448,13 @@ def test_verbose(runner, feeds, respx_mock, cvss_answer):
     ), logs
     for url in (KEV_URL, EPSS_URL):
         assert any(line.startswith(f"GET {url}: HTTP 200") for line in logs)
+
+
+def test_verbose_usage_error(runner):
+    """A run refused before any step prints no blank line first."""
+    result = runner.invoke(app, ["rank", "-v", "findings.json"])
+    assert result.exit_code == EXIT_USAGE
+    assert result.stderr.startswith("Usage: ")
 
 
 def test_verbose_colour(runner, snapshot, monkeypatch):
@@ -529,19 +591,19 @@ def test_unsupported_schema_version(runner, snapshot):
         (
             ["--input", "-"],
             json.dumps({"findings": [{"id": GHSA, "aliases": ["CVE-1"]}]}),
-            "Error: findings.0.aliases.0: malformed CVE ID CVE-1,"
+            "Error: <stdin>: findings.0.aliases.0: malformed CVE ID CVE-1,"
             " expected CVE-YYYY-NNNN",
         ),
         (
             ["--input", "-"],
             json.dumps({"unknown": []}),
-            "Error: unrecognized input format,"
+            "Error: <stdin>: unrecognized input format,"
             " supported: cyclonedx, grype, maat, osv-scanner, trivy",
         ),
         (
             ["--input", "-"],
             "CVE-2024-0001",
-            "Error: invalid JSON input: Expecting value:"
+            "Error: <stdin>: invalid JSON input: Expecting value:"
             " line 1 column 1 (char 0)",
         ),
     ],
@@ -551,6 +613,55 @@ def test_invalid_input(runner, snapshot, args, stdin, message):
     result = runner.invoke(app, ["rank", *args], input=stdin)
     assert result.exit_code == 1
     assert result.stderr == message + "\n"
+
+
+def test_error_colour(runner, monkeypatch):
+    """A terminal shows ``Error:`` in red and the message as it is."""
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    result = runner.invoke(app, ["rank", "CVE-1"])
+    assert result.exit_code == 1
+    assert result.stderr == (
+        "\x1b[1;31mError:\x1b[0m id: malformed CVE ID CVE-1,"
+        " expected CVE-YYYY-NNNN\n"
+    )
+
+
+def test_invalid_input_among_several(runner, snapshot, tmp_path):
+    """With several documents, the error names the one at fault."""
+    valid = tmp_path / "valid.json"
+    valid.write_text(IN_KEV_DOCUMENT)
+    broken = tmp_path / "broken.json"
+    broken.write_text("{")
+    result = runner.invoke(
+        app, ["rank", "--input", str(valid), "--input", str(broken)]
+    )
+    assert result.exit_code == 1
+    assert result.stderr.startswith(f"Error: {broken}: invalid JSON input: ")
+
+
+@pytest.mark.parametrize("option", ["--input", "--vex"])
+def test_input_not_utf8(runner, snapshot, tmp_path, option):
+    """A document in another encoding fails with a message."""
+    document = tmp_path / "utf16.json"
+    document.write_text("{}", encoding="utf-16")
+    result = runner.invoke(app, ["rank", GHSA, option, str(document)])
+    assert result.exit_code == 1
+    assert result.stderr == (
+        f"Error: {document}: invalid input, not UTF-8 text: invalid start"
+        " byte at position 0\n"
+    )
+
+
+def test_unwritable_cvss_cache(runner, snapshot, respx_mock, cvss_answer):
+    """CVSS lookups that cannot be cached fail with a message."""
+    respx_mock.post(CVSS_LOOKUP_URL).respond(200, json=cvss_answer)
+    path = snapshot.path / CVSS_CACHE_NAME
+    # A dangling link reads as no cache yet, then refuses the write.
+    path.symlink_to("missing/target")
+    result = runner.invoke(app, ["rank", "CVE-2021-44228"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert result.stderr.startswith(f"Error: cannot write {path}: ")
 
 
 def rank_three(runner, *args, env=None):
@@ -855,7 +966,8 @@ def test_vex_unrecognized(runner, snapshot, tmp_path):
     result = runner.invoke(app, ["rank", IN_KEV, "--vex", str(path)])
     assert result.exit_code == 1
     assert result.stderr == (
-        "Error: unrecognized VEX format, supported: csaf, cyclonedx, openvex\n"
+        f"Error: {path}: unrecognized VEX format,"
+        " supported: csaf, cyclonedx, openvex\n"
     )
 
 

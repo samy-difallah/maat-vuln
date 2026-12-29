@@ -2,7 +2,8 @@
 
 import json
 import logging
-from collections.abc import Iterator
+import os
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
 from rich.console import Console
 from rich.text import Text
 
@@ -30,6 +31,7 @@ EXIT_ERROR = 1
 VALUE_ERROR_PREFIX = "Value error, "
 DISPLAY_TIMESTAMP = "%Y-%m-%dT%H:%M:%SZ"
 GREY = "bright_black"
+ERROR_STYLE = "bold red"
 PRIORITY_STYLES = {
     "CRITICAL": "bold red",
     "HIGH": "dark_orange",
@@ -47,6 +49,7 @@ HOUR = timedelta(hours=1)
 COMMAND_LINE = "COMMANDLINE"
 # Name Click gives the stream it opens for the '-' file argument.
 STDIN_NAME = "<stdin>"
+JSON_SUFFIX = ".json"
 # The library logs under this logger and never configures handlers.
 LIBRARY_LOGGER = "maat_vuln"
 logger = logging.getLogger(__name__)
@@ -55,6 +58,7 @@ VexOption = Annotated[
     list[typer.FileText] | None,
     typer.Option(
         "--vex",
+        metavar="FILE",
         help="VEX document in a supported format, '-' for stdin; repeat"
         " to combine several.",
     ),
@@ -68,10 +72,30 @@ class OutputFormat(StrEnum):
     JSON = "json"
 
 
+FormatOption = Annotated[
+    OutputFormat,
+    typer.Option(
+        "--format",
+        metavar="[table|json]",
+        envvar="MAAT_FORMAT",
+        help="Output format.",
+    ),
+]
+
+
+class DocumentError(Exception):
+    """An input document cannot be read; the message names its file."""
+
+
 def message(error: Exception) -> str:
     """Word an error in one line, validation errors as ``field: reason``."""
     if isinstance(error, json.JSONDecodeError):
         return f"invalid JSON input: {error}"
+    if isinstance(error, UnicodeDecodeError):
+        return (
+            f"invalid input, not {error.encoding.upper()} text:"
+            f" {error.reason} at position {error.start}"
+        )
     if not isinstance(error, ValidationError):
         return str(error)
     # Pydantic's own text spans lines, with its error types and doc URLs.
@@ -88,6 +112,14 @@ def message(error: Exception) -> str:
     )
 
 
+def print_error(text: str) -> None:
+    """Print an error on stderr, after ``Error:`` in red on a terminal."""
+    # Soft wrap, so a path or a command copies in one piece.
+    Console(stderr=True).print(
+        Text.assemble(("Error:", ERROR_STYLE), f" {text}"), soft_wrap=True
+    )
+
+
 @contextmanager
 def fail_cleanly(quiet: bool = False) -> Iterator[None]:
     """Turn expected errors into a message on stderr and exit code 1.
@@ -101,11 +133,10 @@ def fail_cleanly(quiet: bool = False) -> Iterator[None]:
         ValidationError,
         SnapshotError,
         FetchError,
-        FormatError,
-        json.JSONDecodeError,
+        DocumentError,
     ) as error:
         if not quiet:
-            typer.echo(f"Error: {message(error)}", err=True)
+            print_error(message(error))
         raise typer.Exit(EXIT_ERROR) from error
 
 
@@ -136,14 +167,60 @@ def library_warnings(quiet: bool = False) -> Iterator[None]:
         library.removeHandler(handler)
 
 
+def refuse_file_name(vuln_id: str, param_hint: str, advice: str = "") -> None:
+    """Refuse a file name given as a vulnerability ID.
+
+    The contract takes any text as an ID, so a file name would come out
+    as an unscored vulnerability, without any error.
+
+    Args:
+        vuln_id: ID as the user typed it.
+        param_hint: Argument the message names.
+        advice: What to do instead, ending the message.
+
+    Raises:
+        typer.BadParameter: the ID is an existing file, contains a
+            slash or ends in ``.json``.
+    """
+    if (
+        "/" in vuln_id
+        or vuln_id.lower().endswith(JSON_SUFFIX)
+        # Path.is_file raises on a text too long for a file name.
+        or os.path.isfile(vuln_id)
+    ):
+        raise typer.BadParameter(
+            f"'{vuln_id}' is a file name, not a vulnerability ID{advice}",
+            param_hint=param_hint,
+        )
+
+
+def read_document[T](
+    document: typer.FileText, load: Callable[[JsonValue], list[T]]
+) -> list[T]:
+    """Parse a JSON document and read what it holds with ``load``.
+
+    Raises:
+        DocumentError: the document is not UTF-8 or not JSON, or
+            ``load`` finds it invalid or in no supported format.
+    """
+    try:
+        return load(json.loads(document.read()))
+    except (
+        ValidationError,
+        FormatError,
+        json.JSONDecodeError,
+        UnicodeDecodeError,
+    ) as error:
+        msg = f"{document.name}: {message(error)}"
+        raise DocumentError(msg) from error
+
+
 def read_vex(documents: list[typer.FileText]) -> list[VexStatement]:
     """Read the statements of every --vex document, in order.
 
     Raises:
         typer.BadParameter: stdin given twice as --vex.
-        JSONDecodeError: a VEX document is not JSON.
-        FormatError: a VEX document is in no supported format.
-        ValidationError: a VEX document is invalid.
+        DocumentError: a VEX document cannot be read.
     """
     if [document.name for document in documents].count(STDIN_NAME) > 1:
         raise typer.BadParameter(
@@ -151,7 +228,7 @@ def read_vex(documents: list[typer.FileText]) -> list[VexStatement]:
         )
     statements: list[VexStatement] = []
     for document in documents:
-        found = load_vex(json.loads(document.read()))
+        found = read_document(document, load_vex)
         logger.info("VEX statements from %s: %d", document.name, len(found))
         statements += found
     return statements
@@ -164,6 +241,7 @@ def fetch_with_status(root: Path, status: bool = True) -> Snapshot:
 
     Raises:
         FetchError: a feed could not be fetched.
+        SnapshotError: the snapshot could not be written.
     """
     with (
         Console(stderr=True).status(FETCH_STATUS) if status else nullcontext()
@@ -196,7 +274,8 @@ def resolve_snapshot(
     Raises:
         typer.BadParameter: --snapshot, --refresh and a typed
             --max-age are combined.
-        SnapshotError: the snapshot is unknown or inconsistent.
+        SnapshotError: the snapshot is unknown or inconsistent, or the
+            cache cannot be read or written.
         FetchError: a feed could not be fetched.
     """
     if snapshot_id is not None and refresh:

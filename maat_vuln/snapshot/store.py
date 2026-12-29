@@ -12,6 +12,8 @@ import logging
 import re
 import shutil
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,7 +44,23 @@ FILENAME_PATTERN = r"^[A-Za-z0-9_-][A-Za-z0-9._-]*$"
 
 
 class SnapshotError(Exception):
-    """Snapshot missing, inconsistent or impossible to write."""
+    """Snapshot missing, inconsistent or impossible to read or write."""
+
+
+@contextmanager
+def _file_errors(action: str) -> Iterator[None]:
+    """Report the file system errors of the block as snapshot errors.
+
+    Args:
+        action: What the block does, e.g. ``read <path>``.
+
+    Raises:
+        SnapshotError: a file could not be read, written or deleted.
+    """
+    try:
+        yield
+    except OSError as error:
+        raise SnapshotError(f"cannot {action}: {error.strerror}") from error
 
 
 @dataclass(frozen=True)
@@ -122,6 +140,9 @@ def create_snapshot(
 
     Files are written to a temporary directory renamed once complete, so
     an interrupted write never leaves a snapshot under a valid ID.
+
+    Raises:
+        SnapshotError: feed files clash or cannot be written.
     """
     root = default_root() if root is None else root
     records = sorted(
@@ -150,34 +171,44 @@ def create_snapshot(
         **dict(content), snapshot_id=compute_snapshot_id(content)
     )
     target = root / manifest.snapshot_id
-    root.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix=TMP_PREFIX, dir=root))
-    try:
-        for feed in feeds:
-            (tmp / feed.filename).write_bytes(feed.content)
-        (tmp / MANIFEST_NAME).write_text(
-            manifest.model_dump_json(indent=2) + "\n", encoding="utf-8"
-        )
-        # Same ID means same content: the existing snapshot is kept.
-        if not target.exists():
-            tmp.rename(target)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    with _file_errors(f"write a snapshot in {root}"):
+        root.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix=TMP_PREFIX, dir=root))
+        try:
+            for feed in feeds:
+                (tmp / feed.filename).write_bytes(feed.content)
+            (tmp / MANIFEST_NAME).write_text(
+                manifest.model_dump_json(indent=2) + "\n", encoding="utf-8"
+            )
+            # Same ID means same content: the existing snapshot is kept.
+            if not target.exists():
+                tmp.rename(target)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
     logger.info("Created snapshot %s in %s", manifest.snapshot_id, root)
     return Snapshot(path=target, manifest=manifest)
 
 
 def load_snapshot(snapshot_id: str, root: Path | None = None) -> Snapshot:
-    """Load a snapshot and check its manifest still matches its ID."""
+    """Load a snapshot and check its manifest still matches its ID.
+
+    Raises:
+        SnapshotError: the snapshot is unknown, unreadable or altered.
+    """
     root = default_root() if root is None else root
     path = root / snapshot_id
     manifest_path = path / MANIFEST_NAME
-    if not re.fullmatch(SHA256_PATTERN, snapshot_id) or not (
-        manifest_path.is_file()
-    ):
+    if not re.fullmatch(SHA256_PATTERN, snapshot_id):
         raise SnapshotError(f"unknown snapshot {snapshot_id}")
+    # Not Path.is_file: since Python 3.14 it is false for a file that
+    # cannot be reached, which would call its snapshot unknown.
+    with _file_errors(f"read {manifest_path}"):
+        try:
+            content = manifest_path.read_bytes()
+        except FileNotFoundError as error:
+            raise SnapshotError(f"unknown snapshot {snapshot_id}") from error
     try:
-        manifest = Manifest.model_validate_json(manifest_path.read_bytes())
+        manifest = Manifest.model_validate_json(content)
     except ValidationError as error:
         raise SnapshotError(f"invalid manifest in {path}") from error
     if snapshot_id != manifest.snapshot_id or snapshot_id != (
@@ -192,12 +223,18 @@ def list_snapshots(root: Path | None = None) -> list[Snapshot]:
 
     A damaged snapshot is skipped, so it never hides the valid ones;
     loading it by its ID still reports the damage.
+
+    Raises:
+        SnapshotError: the snapshot directory cannot be read.
     """
     root = default_root() if root is None else root
-    if not root.is_dir():
-        return []
+    with _file_errors(f"read {root}"):
+        try:
+            paths = list(root.iterdir())
+        except FileNotFoundError:
+            return []
     snapshots = []
-    for path in root.iterdir():
+    for path in paths:
         if not re.fullmatch(SHA256_PATTERN, path.name):
             continue
         try:
@@ -217,7 +254,11 @@ def list_snapshots(root: Path | None = None) -> list[Snapshot]:
 
 
 def latest_snapshot(root: Path | None = None) -> Snapshot | None:
-    """Return the most recently created snapshot, if there is one."""
+    """Return the most recently created snapshot, if there is one.
+
+    Raises:
+        SnapshotError: the snapshot directory cannot be read.
+    """
     return next(iter(list_snapshots(root)), None)
 
 
@@ -236,19 +277,16 @@ def remove_snapshots(
     """
     root = default_root() if root is None else root
     ids = list(dict.fromkeys(snapshot_ids))
+    with _file_errors(f"read {root}"):
+        for snapshot_id in ids:
+            if not re.fullmatch(SHA256_PATTERN, snapshot_id) or not (
+                (root / snapshot_id).is_dir()
+            ):
+                raise SnapshotError(f"unknown snapshot {snapshot_id}")
     for snapshot_id in ids:
-        if not re.fullmatch(SHA256_PATTERN, snapshot_id) or not (
-            (root / snapshot_id).is_dir()
-        ):
-            raise SnapshotError(f"unknown snapshot {snapshot_id}")
-    for snapshot_id in ids:
-        try:
+        # Left half deleted, it is damaged but still removable.
+        with _file_errors(f"delete snapshot {snapshot_id}"):
             shutil.rmtree(root / snapshot_id)
-        except OSError as error:
-            # Left half deleted, it is damaged but still removable.
-            raise SnapshotError(
-                f"cannot delete snapshot {snapshot_id}: {error.strerror}"
-            ) from error
         logger.info("Deleted snapshot %s", snapshot_id)
     return ids
 
@@ -271,8 +309,13 @@ def prune_snapshots(keep: int, root: Path | None = None) -> list[str]:
 
 
 def append_cvss(snapshot: Snapshot, entries: list[CvssEntry]) -> None:
-    """Append CVSS lookups to the snapshot cache, one JSON line each."""
-    with (snapshot.path / CVSS_CACHE_NAME).open("a", encoding="utf-8") as f:
+    """Append CVSS lookups to the snapshot cache, one JSON line each.
+
+    Raises:
+        SnapshotError: the cache cannot be written.
+    """
+    path = snapshot.path / CVSS_CACHE_NAME
+    with _file_errors(f"write {path}"), path.open("a", encoding="utf-8") as f:
         f.write("".join(entry.model_dump_json() + "\n" for entry in entries))
 
 
@@ -281,12 +324,19 @@ def read_cvss(snapshot: Snapshot) -> dict[str, CvssEntry]:
 
     The first entry of a CVE wins, so a report made against the snapshot
     keeps reproducing whatever is appended later.
+
+    Raises:
+        SnapshotError: the cache cannot be read.
     """
     path = snapshot.path / CVSS_CACHE_NAME
-    if not path.is_file():
-        return {}
+    with _file_errors(f"read {path}"):
+        try:
+            content = path.read_bytes()
+        except FileNotFoundError:
+            return {}
     entries: dict[str, CvssEntry] = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    # Lines stay bytes: one that is not UTF-8 is skipped like a cut one.
+    for line in content.splitlines():
         try:
             entry = CvssEntry.model_validate_json(line)
         except ValidationError:

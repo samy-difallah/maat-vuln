@@ -11,6 +11,7 @@ from rich.text import Text
 from maat_vuln.cli.common import (
     GREY,
     PRIORITY_STYLES,
+    FormatOption,
     OutputFormat,
     VexOption,
     fail_cleanly,
@@ -18,6 +19,7 @@ from maat_vuln.cli.common import (
     print_fields,
     priority_label,
     read_vex,
+    refuse_file_name,
     resolve_snapshot,
     timestamp,
 )
@@ -203,16 +205,21 @@ def explain(
     ],
     purl: Annotated[
         str | None,
-        typer.Option("--component", help="Package URL of the component."),
+        typer.Option(
+            "--component",
+            metavar="PURL",
+            help="Package URL of the component.",
+        ),
     ] = None,
     vex_documents: VexOption = None,
-    output: Annotated[
-        OutputFormat,
-        typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
-    ] = OutputFormat.TABLE,
+    output: FormatOption = OutputFormat.TABLE,
     snapshot_id: Annotated[
         str | None,
-        typer.Option("--snapshot", help="Snapshot ID to explain against."),
+        typer.Option(
+            "--snapshot",
+            metavar="ID",
+            help="Snapshot ID to explain against.",
+        ),
     ] = None,
     refresh: Annotated[
         bool,
@@ -232,10 +239,12 @@ def explain(
     """Explain the priority of one vulnerability: rule and signals.
 
     --vex documents may suppress it, if --component names its purl.
+
     The latest snapshot is used unless --snapshot or --refresh is given;
     one is fetched when the cache has none, or with --max-age when the
     latest is too old.
     """
+    refuse_file_name(vuln_id, "ID")
     component = Component(purl=purl) if purl else None
     with library_warnings(), fail_cleanly():
         finding = Finding(id=vuln_id, component=component)

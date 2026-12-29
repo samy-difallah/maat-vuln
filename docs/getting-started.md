@@ -12,30 +12,18 @@ This installs the `maat` command and the `maat_vuln` Python package. Check the i
 
 ```console
 $ maat -V
-maat-vuln 0.4.0
+maat-vuln 0.4.1
 ```
 
 ## Rank vulnerabilities
 
 Give `maat rank` the vulnerability IDs to rank:
 
-```console
-$ maat rank CVE-2021-44228 CVE-2023-4863 CVE-2019-10744 CVE-2020-1747 GHSA-xxxx-yyyy-zzzz
-Priority       ID                   KEV     EPSS   Pctl  CVSS  Rule           Flags
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-CRITICAL (P1)  CVE-2021-44228       yes  0.99999  1.000  10.0  p1.kev         -
-CRITICAL (P1)  CVE-2023-4863        yes  0.99979  1.000   8.8  p1.kev         -
-MEDIUM (P3)    CVE-2020-1747        no   0.05442  0.929   9.8  p3.watch       -
-MEDIUM (P3)    CVE-2019-10744       no   0.05006  0.924   9.1  p3.watch       -
-unscored       GHSA-XXXX-YYYY-ZZZZ  -          -      -     -  none.unscored  cvss_missing
-                                                                              epss_missing
-                                                                              unresolved_id
-                                                                              unscored
-
-CRITICAL 2 · HIGH 0 · MEDIUM 2 · LOW 0 · unscored 1 · suppressed 0
-
-snapshot 806c87fc259d5cad70b977820d298c26847346dcc6a0819a6de56794a19f9979
+```sh
+maat rank CVE-2021-44228 CVE-2023-4863 CVE-2021-44832 CVE-2019-10744 CVE-2024-27306 GHSA-xxxx-yyyy-zzzz
 ```
+
+[![maat rank on six vulnerability IDs: a table sorted from CRITICAL to unscored, with the KEV, EPSS and CVSS values, the rule that matched and the missing signals of each](assets/terminal/rank.svg)](assets/terminal/rank.svg)
 
 The first run downloads the KEV catalog and the EPSS scores into a [snapshot](concepts/snapshots.md) in your user cache; later runs reuse it. The numbers above come from one snapshot: yours will differ, since both feeds change every day.
 
@@ -64,23 +52,11 @@ Rows are sorted by priority, then by EPSS probability, then by CVSS base score, 
 
 `maat explain` shows how one vulnerability got its priority: the rule and its condition, every signal value and where the feeds came from.
 
-```console
-$ maat explain CVE-2023-4863
-ID           CVE-2023-4863
-Priority     CRITICAL (P1)
-
-Rule         p1.kev
-Condition    vulnerability is in KEV
-
-KEV          in KEV, added 2023-09-13, due 2023-10-04, ransomware use unknown
-EPSS         probability 0.99979, percentile 0.99980, model v2026.06.15, scored 2026-11-16
-CVSS         8.8 v3.1 CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H (vulnerability-lookup) selected
-
-Snapshot     806c87fc259d5cad70b977820d298c26847346dcc6a0819a6de56794a19f9979
-Created      2026-11-16T22:35:17Z
-KEV source   https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json, retrieved 2026-11-16T22:35:14Z
-EPSS source  https://epss.empiricalsecurity.com/epss_scores-current.csv.gz, retrieved 2026-11-16T22:35:17Z
+```sh
+maat explain CVE-2023-4863
 ```
+
+[![maat explain on CVE-2023-4863: CRITICAL, because the vulnerability is in KEV, with every signal value, the snapshot and the feed sources](assets/terminal/explain.svg)](assets/terminal/explain.svg)
 
 ## Rank a scanner's output
 
@@ -92,7 +68,9 @@ maat rank --input trivy.json
 maat rank --input trivy.json --input osv-scanner.json
 ```
 
-Decisions are then made per vulnerability and component: a vulnerability found in two packages gets two rows. See [SCA tools](guides/sca-tools.md) for each format.
+Decisions are then made per vulnerability and component: a vulnerability found in two packages gets two rows. See [SCA tools](guides/sca-tools.md) for each format. Here are the first decisions on the Trivy scan of the [examples](examples/README.md):
+
+[![maat rank on a Trivy scan with --top 12: the first 12 of 229 decisions, each with its package, 8 of them CRITICAL and 4 HIGH](assets/terminal/rank-scan.svg)](assets/terminal/rank-scan.svg)
 
 ## Suppress what does not affect you
 

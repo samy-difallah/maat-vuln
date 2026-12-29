@@ -1,6 +1,5 @@
 """``maat rank``: rank vulnerabilities by priority, as a table or JSON."""
 
-import json
 import logging
 import sys
 from collections.abc import Iterator
@@ -21,12 +20,15 @@ from maat_vuln.cli.common import (
     LIBRARY_LOGGER,
     PRIORITY_STYLES,
     STDIN_NAME,
+    FormatOption,
     OutputFormat,
     VexOption,
     fail_cleanly,
     library_warnings,
     priority_label,
+    read_document,
     read_vex,
+    refuse_file_name,
     resolve_snapshot,
 )
 from maat_vuln.engine import prioritize
@@ -60,6 +62,10 @@ COMPONENT_COLUMN = "Component"
 VEX_COLUMN = "VEX"
 WRAPPING_COLUMNS = frozenset({COMPONENT_COLUMN, "Rule", "Flags"})
 
+IDS_HINT = "IDS"
+INPUT_ADVICE = "; give a document with --input FILE"
+JSON_OPENINGS = ("{", "[")
+
 LOG_STYLE = "grey70"
 
 logger = logging.getLogger(__name__)
@@ -75,9 +81,15 @@ class _StepHandler(logging.Handler):
         """Print to ``console``, which colours only on a terminal."""
         super().__init__()
         self._console = console
+        self._started = False
 
     def emit(self, record: logging.LogRecord) -> None:
         """Print the record's message, never wrapped, as plain text."""
+        if not self._started:
+            # A blank line first, as the report starts with one; not
+            # sooner, as a usage error may come before any step.
+            self._console.print()
+            self._started = True
         # Unwrapped, so URLs and IDs copy in one piece.
         self._console.print(
             self.format(record),
@@ -92,10 +104,7 @@ class _StepHandler(logging.Handler):
 @contextmanager
 def _verbose_steps() -> Iterator[None]:
     """Print every processing step of the library while in the block."""
-    console = Console(stderr=True)
-    # A blank line first, as the report starts with one.
-    console.print()
-    handler = _StepHandler(console)
+    handler = _StepHandler(Console(stderr=True))
     library = logging.getLogger(LIBRARY_LOGGER)
     level = library.level
     library.addHandler(handler)
@@ -107,6 +116,18 @@ def _verbose_steps() -> Iterator[None]:
         library.setLevel(level)
 
 
+def _parse_ids(ids: list[str]) -> list[Finding]:
+    """Turn IDs into findings, refusing file names.
+
+    Raises:
+        typer.BadParameter: an ID is a file name.
+        ValidationError: an ID is invalid.
+    """
+    for vuln_id in ids:
+        refuse_file_name(vuln_id, IDS_HINT, INPUT_ADVICE)
+    return [Finding(id=vuln_id) for vuln_id in ids]
+
+
 def _read_findings(
     ids: list[str], documents: list[typer.FileText]
 ) -> list[Finding]:
@@ -116,33 +137,36 @@ def _read_findings(
     those of the same vulnerability and component.
 
     Raises:
-        typer.BadParameter: stdin given twice as --input, or nothing
-            given and stdin is a terminal.
-        JSONDecodeError: an input document is not JSON.
-        FormatError: an input document is in no supported format.
-        ValidationError: an ID or an input document is invalid.
+        typer.BadParameter: stdin given twice as --input, nothing given
+            and stdin is a terminal, or a file name or JSON document
+            given in place of IDs.
+        DocumentError: an input document cannot be read.
+        ValidationError: an ID is invalid.
     """
     if [document.name for document in documents].count(STDIN_NAME) > 1:
         raise typer.BadParameter(
             "'-' (stdin) can be given only once", param_hint="--input"
         )
-    findings = [Finding(id=vuln_id) for vuln_id in ids]
+    findings = _parse_ids(ids)
     if ids:
         logger.info("IDs from the command line: %d", len(ids))
     for document in documents:
-        found = load_findings(json.loads(document.read()))
+        found = read_document(document, load_findings)
         logger.info("Findings from %s: %d", document.name, len(found))
         findings += found
     if not ids and not documents:
         if sys.stdin.isatty():
             raise typer.BadParameter(
-                "give IDs, --input FILE or IDs on stdin", param_hint="IDS"
+                "give IDs, --input FILE or IDs on stdin", param_hint=IDS_HINT
             )
-        findings = [
-            Finding(id=line)
-            for line in sys.stdin.read().splitlines()
-            if line.strip()
-        ]
+        text = sys.stdin.read().strip()
+        if text.startswith(JSON_OPENINGS):
+            raise typer.BadParameter(
+                "stdin holds a JSON document, not IDs; read it with --input -",
+                param_hint=IDS_HINT,
+            )
+        lines = (line.strip() for line in text.splitlines())
+        findings = _parse_ids([line for line in lines if line])
         logger.info("IDs from stdin: %d", len(findings))
     return findings
 
@@ -306,18 +330,18 @@ def rank(
         list[typer.FileText] | None,
         typer.Option(
             "--input",
+            metavar="FILE",
             help="JSON input document in a supported format, '-' for stdin;"
             " repeat to combine several.",
         ),
     ] = None,
     vex_documents: VexOption = None,
-    output: Annotated[
-        OutputFormat,
-        typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
-    ] = OutputFormat.TABLE,
+    output: FormatOption = OutputFormat.TABLE,
     snapshot_id: Annotated[
         str | None,
-        typer.Option("--snapshot", help="Snapshot ID to rank against."),
+        typer.Option(
+            "--snapshot", metavar="ID", help="Snapshot ID to rank against."
+        ),
     ] = None,
     refresh: Annotated[
         bool,
@@ -337,6 +361,7 @@ def rank(
         int,
         typer.Option(
             min=1,
+            metavar="N",
             envvar="MAAT_CONCURRENCY",
             help="Maximum simultaneous CVSS lookups.",
         ),
@@ -344,8 +369,10 @@ def rank(
     min_priority: Annotated[
         MinPriority | None,
         typer.Option(
+            metavar="PRIORITY",
             envvar="MAAT_MIN_PRIORITY",
-            help="Keep the decisions of this priority or above.",
+            help="Keep the decisions of this priority or above:"
+            f" {', '.join(PRIORITIES[:-1])} or {PRIORITIES[-1]}.",
         ),
     ] = None,
     top: Annotated[
@@ -368,12 +395,16 @@ def rank(
     IDs and --input documents, in any supported formats, are ranked
     together; findings of the same vulnerability and component merge.
     With no IDs and no --input, IDs are read from stdin, one per line.
+
     --vex documents suppress the findings they declare not affected or
     fixed: they keep their priority but come last.
+
     The latest snapshot is used unless --snapshot or --refresh is given;
     one is fetched when the cache has none, or with --max-age when the
-    latest is too old. --min-priority and --top select the decisions
-    shown, suppressed ones left out; the summary counts them all.
+    latest is too old.
+
+    --min-priority and --top select the decisions shown, suppressed ones
+    left out; the summary counts them all.
     """
     if quiet and verbose:
         raise typer.BadParameter(

@@ -1,5 +1,6 @@
 """``maat snapshot``: fetch a snapshot of the feeds, list, show or delete."""
 
+import shlex
 from typing import Annotated
 
 import typer
@@ -10,9 +11,11 @@ from rich.text import Text
 from maat_vuln.cli.common import (
     EXIT_ERROR,
     GREY,
+    FormatOption,
     OutputFormat,
     fail_cleanly,
     fetch_with_status,
+    print_error,
     print_fields,
     timestamp,
 )
@@ -28,12 +31,20 @@ from maat_vuln.snapshot import (
 )
 
 FEED_INDENT = "  "
-EMPTY_CACHE = "no snapshot in cache, run maat snapshot fetch"
 
 
 def _versions(version: dict[str, str]) -> Text:
     """Word a feed's version info on one line: ``key value, ...``."""
     return Text(", ".join(f"{k} {v}" for k, v in version.items()))
+
+
+def _fetch_command(ctx: typer.Context) -> str:
+    """Write the command that fetches a snapshot into the cache in use."""
+    cache_dir = ctx.find_root().params["cache_dir"]
+    # Repeated even when a config file sets it: without the --config of
+    # this run, the copied command would fill another cache.
+    options = [] if cache_dir is None else ["--cache-dir", str(cache_dir)]
+    return shlex.join(["maat", *options, "snapshot", "fetch"])
 
 
 def snapshot_fetch(ctx: typer.Context) -> None:
@@ -87,12 +98,9 @@ def snapshot_show(
     ctx: typer.Context,
     snapshot_id: Annotated[
         str | None,
-        typer.Argument(metavar="[ID]", help="Snapshot ID, latest if none."),
+        typer.Argument(metavar="ID", help="Snapshot ID, latest if none."),
     ] = None,
-    output: Annotated[
-        OutputFormat,
-        typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
-    ] = OutputFormat.TABLE,
+    output: FormatOption = OutputFormat.TABLE,
 ) -> None:
     """Show a snapshot's manifest: its feeds, versions and hashes."""
     with fail_cleanly():
@@ -102,12 +110,13 @@ def snapshot_show(
             else load_snapshot(snapshot_id, ctx.obj)
         )
     if snapshot is None:
-        typer.echo(f"Error: {EMPTY_CACHE}", err=True)
+        print_error(f"no snapshot in cache, run {_fetch_command(ctx)}")
         raise typer.Exit(EXIT_ERROR)
     if output is OutputFormat.JSON:
         typer.echo(snapshot.manifest.model_dump_json(indent=2))
     else:
-        _print_snapshot(snapshot)
+        with fail_cleanly():
+            _print_snapshot(snapshot)
 
 
 def _print_list(snapshots: list[Snapshot]) -> None:
@@ -134,21 +143,22 @@ def _print_list(snapshots: list[Snapshot]) -> None:
 
 def snapshot_list(
     ctx: typer.Context,
-    output: Annotated[
-        OutputFormat,
-        typer.Option("--format", envvar="MAAT_FORMAT", help="Output format."),
-    ] = OutputFormat.TABLE,
+    output: FormatOption = OutputFormat.TABLE,
 ) -> None:
     """List the snapshots of the cache, newest first."""
-    snapshots = list_snapshots(ctx.obj)
+    with fail_cleanly():
+        snapshots = list_snapshots(ctx.obj)
     if output is OutputFormat.JSON:
         manifests = [snapshot.manifest for snapshot in snapshots]
         typer.echo(TypeAdapter(list[Manifest]).dump_json(manifests, indent=2))
     elif snapshots:
-        _print_list(snapshots)
+        with fail_cleanly():
+            _print_list(snapshots)
     else:
         # Not an error: an empty list is a valid answer.
-        typer.echo(EMPTY_CACHE.capitalize(), err=True)
+        typer.echo(
+            f"No snapshot in cache, run {_fetch_command(ctx)}", err=True
+        )
 
 
 def snapshot_prune(

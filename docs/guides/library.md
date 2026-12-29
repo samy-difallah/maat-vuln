@@ -64,7 +64,7 @@ same = load_snapshot(report.snapshot_id)
 
 Every snapshot function takes an optional `root`: the directory holding the snapshots, `default_root()` (the user cache) when not given. The command line's `--cache-dir DIR` is `root=DIR / "snapshots"`.
 
-`load_snapshot` checks that the manifest still hashes to the ID, and raises `SnapshotError` otherwise, or when the snapshot is missing. `prioritize` raises it when a feed file no longer matches its hash.
+`load_snapshot` checks that the manifest still hashes to the ID, and raises `SnapshotError` otherwise, or when the snapshot is missing. `prioritize` raises it when a feed file no longer matches its hash. Every snapshot function, `prioritize` and `fetch_snapshot` also raise it when a file of the cache cannot be read or written.
 
 ## Scanner outputs
 

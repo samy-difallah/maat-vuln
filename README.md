@@ -26,6 +26,8 @@ maat rank --input trivy.json --input osv-scanner.json
 maat rank --input trivy.json --min-priority HIGH --top 20
 ```
 
+[![maat rank on six vulnerability IDs: a table sorted from CRITICAL to unscored, with the KEV, EPSS and CVSS values, the rule that matched and the missing signals of each](https://raw.githubusercontent.com/samy-difallah/maat-vuln/main/docs/assets/terminal/rank.svg)](https://raw.githubusercontent.com/samy-difallah/maat-vuln/main/docs/assets/terminal/rank.svg)
+
 IDs are given as arguments, one per line on stdin, or as a JSON document with `--input` (`-` for stdin). Aliases such as GHSA IDs are accepted; when a CVE alias exists, it becomes the pivot ID. A JSON document can also carry the component and CVSS values supplied by a scanner:
 
 ```json
@@ -43,6 +45,8 @@ IDs are given as arguments, one per line on stdin, or as a JSON document with `-
 
 `--input` also reads the JSON output of SCA tools: CycloneDX BOMs and VDRs (including Dependency-Track exports), Trivy, Grype (`-o json`) and OSV-Scanner. The format is detected from the document's structure. `--input` can be repeated to combine documents in any formats (`-` at most once): findings of the same vulnerability and component are merged, and each decision lists the tools that reported it. CVSS values reported by the tools are used; their severity labels are ignored. The [examples](https://github.com/samy-difallah/maat-vuln/tree/main/docs/examples) hold real outputs of each tool to try it on. `maat formats` lists the formats installed.
 
+[![maat rank on a Trivy scan with --top 12: the first 12 of 229 decisions, each with its package, 8 of them CRITICAL and 4 HIGH](https://raw.githubusercontent.com/samy-difallah/maat-vuln/main/docs/assets/terminal/rank-scan.svg)](https://raw.githubusercontent.com/samy-difallah/maat-vuln/main/docs/assets/terminal/rank-scan.svg)
+
 `--vex FILE` reads VEX statements, in OpenVEX, CycloneDX VEX or CSAF 2.0, and suppresses the findings they declare not affected or fixed. A suppressed finding keeps its priority and explanation, but comes last and is counted apart in the summary. `--vex` can be repeated (`-` at most once, and not together with `--input -`):
 
 ```sh
@@ -54,8 +58,10 @@ maat rank --input trivy.json --vex vex.json
 Explain the priority of one vulnerability, with the rule that matched, every signal used and, with `--vex`, the statement that suppresses it:
 
 ```sh
-maat explain CVE-2021-44228
+maat explain CVE-2023-4863
 ```
+
+[![maat explain on CVE-2023-4863: CRITICAL, because the vulnerability is in KEV, with every signal value, the snapshot and the feed sources](https://raw.githubusercontent.com/samy-difallah/maat-vuln/main/docs/assets/terminal/explain.svg)](https://raw.githubusercontent.com/samy-difallah/maat-vuln/main/docs/assets/terminal/explain.svg)
 
 Feeds are stored in snapshots in the user cache, or in the directory given by `--cache-dir DIR`. The first command fetches one; later commands reuse the latest one unless given `--refresh` or `--snapshot ID`, so a report can be reproduced against the snapshot it names. A warning tells when the latest snapshot is more than 24 hours old; `--max-age HOURS` fetches a new one when the latest is older than that:
 
