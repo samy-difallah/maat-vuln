@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.4.1 - 2026-12-29
+
+### Bug fixes
+
+- **cli**: Refuse a file name given as a vulnerability ID (#92)
+- **cli**: Show file errors as a message, never a traceback (#93)
+- **cli**: Show plain help that wraps at the terminal width (#94)
+- **cli**: Name the file at fault and make errors easier to act on (#95)
+
+### Documentation
+
+- Show command output as terminal images (#97)
+
+### Tests
+
+- Mock CVSS lookups in every test (#96)
+
 ## 0.4.0 - 2026-12-06
 
 ### Features
