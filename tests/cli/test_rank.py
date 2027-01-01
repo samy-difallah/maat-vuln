@@ -374,6 +374,14 @@ def test_fetch_failure(runner, respx_mock, epss):
     assert result.stderr.startswith("Error: ")
 
 
+def test_unusable_proxy(runner, snapshot, monkeypatch):
+    """A proxy setting httpx refuses fails with a message."""
+    monkeypatch.setenv("ALL_PROXY", "ftp://127.0.0.1:1")
+    result = runner.invoke(app, ["rank", XZ])
+    assert result.exit_code == 1
+    assert result.stderr.startswith("Error: unusable proxy")
+
+
 def in_order(lines, prefixes):
     """Tell whether lines start with the prefixes in order, gaps allowed."""
     remaining = iter(lines)
