@@ -21,9 +21,9 @@ PURL_PREFIX = "pkg:"
 BOM_LINK_PREFIX = "urn:cdx:"
 GO_PURL_TYPE = "golang"
 GO_VERSION_PREFIX = "v"
-# They describe where a package comes from, each tool in its own way, not
-# which package it is.
-IGNORED_QUALIFIERS = frozenset({"distro", "upstream"})
+# They describe where a package comes from, each tool in its own way, or
+# where Syft found it (``package-id``), not which package it is.
+IGNORED_QUALIFIERS = frozenset({"distro", "package-id", "upstream"})
 EPOCH_QUALIFIER = "epoch"
 EPOCH_PATTERN = re.compile(r"(\d+):(.+)")
 
