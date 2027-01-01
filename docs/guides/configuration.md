@@ -69,6 +69,8 @@ By default, `rank` and `explain` reuse the latest snapshot whatever its age, and
 
 stdout only holds the result: the table, the JSON report, snapshot IDs. Progress, warnings and errors go to stderr, so `maat rank --format json > report.json` writes a clean JSON file.
 
+Control characters found in scanned names or VEX documents, such as terminal escape sequences, are printed as `\u001b`, never sent to the terminal. In JSON, this notation stands for the same character: the content does not change.
+
 `maat rank` has two more modes, as flags only, with no variable or config key:
 
 - **`-q/--quiet`** prints nothing, in any format, errors included: only the exit code tells how the run went. Mistakes in the command line itself are still reported.

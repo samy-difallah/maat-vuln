@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
@@ -54,6 +55,8 @@ JSON_SUFFIX = ".json"
 INPUT_ENCODING = "utf-8-sig"
 # The library logs under this logger and never configures handlers.
 LIBRARY_LOGGER = "maat_vuln"
+# C0 and C1 controls and DEL, but for the tab and the newline.
+CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 logger = logging.getLogger(__name__)
 
 VexOption = Annotated[
@@ -89,6 +92,16 @@ class DocumentError(Exception):
     """An input document cannot be read; the message names its file."""
 
 
+def printable(text: str) -> str:
+    r"""Write control characters as ``\u001b``, so none drives a terminal.
+
+    Scanned names and VEX texts are not trusted, and Rich lets escape
+    sequences through. The notation is JSON's own: a JSON document stays
+    valid, with the same content.
+    """
+    return CONTROL_CHARACTERS.sub(lambda c: f"\\u{ord(c[0]):04x}", text)
+
+
 def message(error: Exception) -> str:
     """Word an error in one line, validation errors as ``field: reason``."""
     if isinstance(error, json.JSONDecodeError):
@@ -118,7 +131,8 @@ def print_error(text: str) -> None:
     """Print an error on stderr, after ``Error:`` in red on a terminal."""
     # Soft wrap, so a path or a command copies in one piece.
     Console(stderr=True).print(
-        Text.assemble(("Error:", ERROR_STYLE), f" {text}"), soft_wrap=True
+        Text.assemble(("Error:", ERROR_STYLE), f" {printable(text)}"),
+        soft_wrap=True,
     )
 
 
@@ -147,7 +161,7 @@ class _WarningHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         """Print the record's message after ``Warning:``."""
-        typer.echo(f"Warning: {self.format(record)}", err=True)
+        typer.echo(f"Warning: {printable(self.format(record))}", err=True)
 
 
 @contextmanager
@@ -191,7 +205,8 @@ def refuse_file_name(vuln_id: str, param_hint: str, advice: str = "") -> None:
         or os.path.isfile(vuln_id)
     ):
         raise typer.BadParameter(
-            f"'{vuln_id}' is a file name, not a vulnerability ID{advice}",
+            f"'{printable(vuln_id)}' is a file name, not a vulnerability"
+            f" ID{advice}",
             param_hint=param_hint,
         )
 
@@ -364,6 +379,7 @@ def print_fields(
 ) -> None:
     """Print aligned label/value lines, one field per line.
 
+    Values are of a single style: spans inside them are lost.
     ``width`` sets the label column, to align several blocks of fields;
     by default it fits the longest label.
     """
@@ -372,6 +388,8 @@ def print_fields(
         # Soft wrap: Rich never breaks a long URL, path or hash, so the
         # terminal wraps it on screen and it still copies in one piece.
         console.print(
-            Text(indent) + Text(label.ljust(width), "bold") + value,
+            Text(indent)
+            + Text(label.ljust(width), "bold")
+            + Text(printable(value.plain), value.style),
             soft_wrap=True,
         )
