@@ -8,7 +8,7 @@ from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, TextIO
 
 import typer
 from pydantic import JsonValue, ValidationError
@@ -50,6 +50,8 @@ COMMAND_LINE = "COMMANDLINE"
 # Name Click gives the stream it opens for the '-' file argument.
 STDIN_NAME = "<stdin>"
 JSON_SUFFIX = ".json"
+# UTF-8, skipping the byte order mark some editors and tools write first.
+INPUT_ENCODING = "utf-8-sig"
 # The library logs under this logger and never configures handlers.
 LIBRARY_LOGGER = "maat_vuln"
 logger = logging.getLogger(__name__)
@@ -194,6 +196,20 @@ def refuse_file_name(vuln_id: str, param_hint: str, advice: str = "") -> None:
         )
 
 
+def read_text(stream: TextIO) -> str:
+    """Read an input as UTF-8 whatever the locale, without its BOM.
+
+    Raises:
+        DocumentError: the input is not UTF-8.
+    """
+    try:
+        # The stream itself decodes with the locale's encoding.
+        return stream.buffer.read().decode(INPUT_ENCODING)
+    except UnicodeDecodeError as error:
+        msg = f"{stream.name}: {message(error)}"
+        raise DocumentError(msg) from error
+
+
 def read_document[T](
     document: typer.FileText, load: Callable[[JsonValue], list[T]]
 ) -> list[T]:
@@ -204,12 +220,11 @@ def read_document[T](
             ``load`` finds it invalid or in no supported format.
     """
     try:
-        return load(json.loads(document.read()))
+        return load(json.loads(read_text(document)))
     except (
         ValidationError,
         FormatError,
         json.JSONDecodeError,
-        UnicodeDecodeError,
     ) as error:
         msg = f"{document.name}: {message(error)}"
         raise DocumentError(msg) from error

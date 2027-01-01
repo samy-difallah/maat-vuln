@@ -1,11 +1,14 @@
 """Tests for ``maat rank``."""
 
+import codecs
 import io
 import json
 import logging
+from pathlib import Path
 
 import pytest
 from rich.text import Text
+from typer.testing import CliRunner
 
 from maat_vuln.cli import app
 from maat_vuln.engine import prioritize
@@ -650,6 +653,56 @@ def test_input_not_utf8(runner, snapshot, tmp_path, option):
         f"Error: {document}: invalid input, not UTF-8 text: invalid start"
         " byte at position 0\n"
     )
+
+
+def test_stdin_lines_not_utf8(runner, snapshot):
+    """IDs on stdin in another encoding fail with a message."""
+    result = runner.invoke(
+        app, ["rank"], input=f"{IN_KEV}\n\xe9".encode("latin-1")
+    )
+    assert result.exit_code == 1
+    assert result.stderr == (
+        "Error: <stdin>: invalid input, not UTF-8 text: unexpected end of"
+        f" data at position {len(IN_KEV) + 1}\n"
+    )
+
+
+def test_stdin_lines_bom(runner, snapshot, respx_mock, cvss_answer):
+    """A byte order mark is not part of the first ID."""
+    respx_mock.post(CVSS_LOOKUP_URL).respond(200, json=cvss_answer)
+    result = runner.invoke(
+        app,
+        ["rank", "--format", "json"],
+        input=codecs.BOM_UTF8 + XZ.encode(),
+    )
+    assert ranked(result) == [(XZ, "HIGH")]
+
+
+def test_document_bom(runner, snapshot, tmp_path, vex_files):
+    """Documents may start with a byte order mark."""
+    paths = []
+    for name in vex_files:
+        path = tmp_path / f"bom-{Path(name).name}"
+        path.write_bytes(codecs.BOM_UTF8 + Path(name).read_bytes())
+        paths.append(str(path))
+    findings, vex = paths
+    result = runner.invoke(
+        app, ["rank", "--format", "json", "--input", findings, "--vex", vex]
+    )
+    assert json.loads(result.stdout)["summary"]["suppressed"] == 1
+
+
+def test_input_ignores_locale(snapshot):
+    """A document is read as UTF-8 even when the locale says otherwise."""
+    document = json.loads(IN_KEV_DOCUMENT)
+    document["findings"][0]["component"] = {"name": "café"}
+    result = CliRunner(charset="latin-1").invoke(
+        app,
+        ["rank", "--format", "json", "--input", "-"],
+        input=json.dumps(document, ensure_ascii=False).encode(),
+    )
+    [decision] = json.loads(result.stdout)["decisions"]
+    assert decision["finding_key"]["component"] == "café"
 
 
 def test_unwritable_cvss_cache(runner, snapshot, respx_mock, cvss_answer):

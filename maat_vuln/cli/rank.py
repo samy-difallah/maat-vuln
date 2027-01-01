@@ -27,6 +27,7 @@ from maat_vuln.cli.common import (
     library_warnings,
     priority_label,
     read_document,
+    read_text,
     read_vex,
     refuse_file_name,
     resolve_snapshot,
@@ -140,7 +141,7 @@ def _read_findings(
         typer.BadParameter: stdin given twice as --input, nothing given
             and stdin is a terminal, or a file name or JSON document
             given in place of IDs.
-        DocumentError: an input document cannot be read.
+        DocumentError: an input document or stdin cannot be read.
         ValidationError: an ID is invalid.
     """
     if [document.name for document in documents].count(STDIN_NAME) > 1:
@@ -159,7 +160,7 @@ def _read_findings(
             raise typer.BadParameter(
                 "give IDs, --input FILE or IDs on stdin", param_hint=IDS_HINT
             )
-        text = sys.stdin.read().strip()
+        text = read_text(sys.stdin).strip()
         if text.startswith(JSON_OPENINGS):
             raise typer.BadParameter(
                 "stdin holds a JSON document, not IDs; read it with --input -",

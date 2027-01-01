@@ -15,6 +15,8 @@ cat findings.json | maat rank --input -
 
 [VEX](vex.md) documents, given with `--vex`, are not findings: they suppress the findings they declare not affected or fixed.
 
+Files and stdin are read as UTF-8, whatever the locale, with or without a byte order mark. Any other encoding is an error.
+
 ## IDs
 
 Any vulnerability ID is accepted: CVE, GHSA, OSV, distribution advisories, internal IDs. IDs are uppercased. An ID that starts with `CVE-` but is not a well-formed CVE ID is an error.
