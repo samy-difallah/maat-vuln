@@ -42,11 +42,11 @@ Grype's CycloneDX output (`-o cyclonedx-json`) names each vulnerability by its G
 
 ### Trivy
 
-Vendor advisory IDs (`VendorIDs`) are not kept as aliases, since one advisory often covers several vulnerabilities.
+Vendor advisory IDs (`VendorIDs`) are not kept as aliases, since one advisory often covers several vulnerabilities. A [VEX](vex.md) statement that names only the advisory therefore does not apply to Trivy's findings: it must name the CVE.
 
 ### Grype
 
-A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cover several CVEs. Grype lists each CVE as a related vulnerability with its own CVSS values, so Maat splits such a match into one finding per CVE, each with its own CVSS and with the advisory ID as an alias.
+A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cover several CVEs. Grype lists each CVE as a related vulnerability with its own CVSS values, so Maat splits such a match into one finding per CVE, each with its own CVSS, and with the advisory ID and any other related ID that is not a CVE as aliases. A [VEX](vex.md) statement that names the advisory therefore applies to all its CVEs, on the package it names.
 
 ### OSV-Scanner
 
