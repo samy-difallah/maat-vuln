@@ -49,7 +49,7 @@ def _read(path: Path) -> Config:
         )
     # ValueError covers TOMLDecodeError, UnicodeDecodeError and
     # ValidationError, which message() words field by field.
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         print_error(f"{path}: {message(error)}")
         raise typer.Exit(EXIT_ERROR) from error
 

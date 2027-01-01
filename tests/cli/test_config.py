@@ -152,6 +152,7 @@ def test_missing_config_option_file(runner, config):
         ("max_age = 0\n", "max_age: Input should be greater than 0"),
         ('format = "xml"\n', "format: Input should be 'table' or 'json'"),
         ("format =\n", "Invalid value (at line 1, column 9)"),
+        (f"format = {'[' * 100_000}", "nested too deeply"),
     ],
 )
 def test_invalid(runner, config, text, error):

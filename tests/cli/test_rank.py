@@ -655,6 +655,26 @@ def test_invalid_input_among_several(runner, snapshot, tmp_path):
 
 
 @pytest.mark.parametrize("option", ["--input", "--vex"])
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("[" * 200_000 + "]" * 200_000, "nested too deeply"),
+        ("9" * 5000, "Exceeds the limit (4300 digits)"),
+    ],
+    ids=["nesting", "digits"],
+)
+def test_input_too_large_to_parse(
+    runner, snapshot, tmp_path, option, text, reason
+):
+    """Nesting or an integer beyond Python's limits fails cleanly."""
+    document = tmp_path / "extreme.json"
+    document.write_text(text)
+    result = runner.invoke(app, ["rank", option, str(document), IN_KEV])
+    assert result.exit_code == 1
+    assert result.stderr.startswith(f"Error: {document}: {reason}")
+
+
+@pytest.mark.parametrize("option", ["--input", "--vex"])
 def test_input_not_utf8(runner, snapshot, tmp_path, option):
     """A document in another encoding fails with a message."""
     document = tmp_path / "utf16.json"
