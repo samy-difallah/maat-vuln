@@ -29,6 +29,9 @@ UNKNOWN_SNAPSHOT = "0" * 64
 # Click exits with 2 on usage errors.
 EXIT_USAGE = 2
 NARROW = 80
+# ESC and CSI, its one-character form, each starting a sequence.
+ESCAPES = "\x1b\x9b"
+ESCAPES_SHOWN = r"\u001b\u009b"
 MAX_AGE_VARIABLE = "MAAT_MAX_AGE"
 MIN_PRIORITY_VARIABLE = "MAAT_MIN_PRIORITY"
 CONCURRENCY_VARIABLE = "MAAT_CONCURRENCY"
@@ -961,6 +964,36 @@ def test_vex_table(runner, snapshot, vex_files):
     xz_row = next(line for line in lines if XZ in line)
     assert xz_row.split()[-1] == "not_affected"
     assert "suppressed 1" in result.stdout
+
+
+@pytest.mark.parametrize("args", [[], ["-v"], ["--format", "json"]])
+def test_control_characters(runner, snapshot, tmp_path, args):
+    """Escape sequences in documents are shown, never sent raw."""
+    finding = {"id": INTERNAL, "component": {"name": f"lib{ESCAPES}"}}
+    findings = tmp_path / "findings.json"
+    findings.write_text(json.dumps({"findings": [finding]}))
+    vex = tmp_path / "vex.json"
+    vex.write_text(openvex(f"no-purl{ESCAPES}"))
+    result = runner.invoke(
+        app, ["rank", "--input", str(findings), "--vex", str(vex), *args]
+    )
+    assert result.exit_code == 0, result.output
+    assert f"lib{ESCAPES_SHOWN}" in result.stdout
+    assert f"product no-purl{ESCAPES_SHOWN} has no purl" in result.stderr
+    assert not set(ESCAPES) & set(result.output)
+    if "json" in args:
+        # The same content, as the notation is JSON's own.
+        decision = json.loads(result.stdout)["decisions"][0]
+        assert decision["finding_key"]["component"] == f"lib{ESCAPES}"
+
+
+@pytest.mark.parametrize("vuln_id", [f"CVE-{ESCAPES}", f"{ESCAPES}/"])
+def test_control_characters_in_errors(runner, snapshot, vuln_id):
+    """Errors quoting an ID show its escape sequences, never send them."""
+    result = runner.invoke(app, ["rank"], input=vuln_id)
+    assert result.exit_code != 0
+    assert ESCAPES_SHOWN in Text.from_ansi(result.stderr).plain
+    assert not set(ESCAPES) & set(Text.from_ansi(result.stderr).plain)
 
 
 def test_vex_stdin(runner, snapshot, vex_files):

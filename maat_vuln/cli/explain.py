@@ -17,6 +17,7 @@ from maat_vuln.cli.common import (
     fail_cleanly,
     library_warnings,
     print_fields,
+    printable,
     priority_label,
     read_vex,
     refuse_file_name,
@@ -252,6 +253,6 @@ def explain(
         snapshot = resolve_snapshot(ctx, snapshot_id, refresh, max_age)
         decision = prioritize([finding], snapshot, vex=statements).decisions[0]
     if output is OutputFormat.JSON:
-        typer.echo(decision.model_dump_json(indent=2))
+        typer.echo(printable(decision.model_dump_json(indent=2)))
     else:
         _print_decision(decision, snapshot)

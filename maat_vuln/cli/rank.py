@@ -25,6 +25,7 @@ from maat_vuln.cli.common import (
     VexOption,
     fail_cleanly,
     library_warnings,
+    printable,
     priority_label,
     read_document,
     read_text,
@@ -93,7 +94,7 @@ class _StepHandler(logging.Handler):
             self._started = True
         # Unwrapped, so URLs and IDs copy in one piece.
         self._console.print(
-            self.format(record),
+            printable(self.format(record)),
             style=LOG_STYLE,
             markup=False,
             highlight=False,
@@ -224,7 +225,7 @@ def _table(*columns: str) -> Table:
 
 def _cell(value: str | None, style: str = "") -> Text:
     """Style a table cell; a missing value shows an unstyled dash."""
-    return Text(value, style) if value else Text(ABSENT)
+    return Text(printable(value), style) if value else Text(ABSENT)
 
 
 def _row(
@@ -441,6 +442,6 @@ def rank(
     if quiet:
         return
     if output is OutputFormat.JSON:
-        typer.echo(report.model_dump_json(indent=2))
+        typer.echo(printable(report.model_dump_json(indent=2)))
     else:
         _print_table(report)
