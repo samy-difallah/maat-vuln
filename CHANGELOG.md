@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.4.2 - 2027-01-01
+
+### Bug fixes
+
+- **models**: Merge findings of the same package across tools (#100)
+- **cli**: Read input as UTF-8 whatever the locale or byte order mark (#101)
+- **adapters**: Keep the advisory ID of Grype matches covering several CVEs (#102)
+- **adapters**: Read the purl held by CycloneDX refs without a listed component (#103)
+- **cli**: Write control characters as text instead of sending them to the terminal (#104)
+
 ## 0.4.1 - 2026-12-29
 
 ### Bug fixes
