@@ -1,11 +1,14 @@
 """Tests for ``maat rank``."""
 
+import codecs
 import io
 import json
 import logging
+from pathlib import Path
 
 import pytest
 from rich.text import Text
+from typer.testing import CliRunner
 
 from maat_vuln.cli import app
 from maat_vuln.engine import prioritize
@@ -26,6 +29,9 @@ UNKNOWN_SNAPSHOT = "0" * 64
 # Click exits with 2 on usage errors.
 EXIT_USAGE = 2
 NARROW = 80
+# ESC and CSI, its one-character form, each starting a sequence.
+ESCAPES = "\x1b\x9b"
+ESCAPES_SHOWN = r"\u001b\u009b"
 MAX_AGE_VARIABLE = "MAAT_MAX_AGE"
 MIN_PRIORITY_VARIABLE = "MAAT_MIN_PRIORITY"
 CONCURRENCY_VARIABLE = "MAAT_CONCURRENCY"
@@ -652,6 +658,56 @@ def test_input_not_utf8(runner, snapshot, tmp_path, option):
     )
 
 
+def test_stdin_lines_not_utf8(runner, snapshot):
+    """IDs on stdin in another encoding fail with a message."""
+    result = runner.invoke(
+        app, ["rank"], input=f"{IN_KEV}\n\xe9".encode("latin-1")
+    )
+    assert result.exit_code == 1
+    assert result.stderr == (
+        "Error: <stdin>: invalid input, not UTF-8 text: unexpected end of"
+        f" data at position {len(IN_KEV) + 1}\n"
+    )
+
+
+def test_stdin_lines_bom(runner, snapshot, respx_mock, cvss_answer):
+    """A byte order mark is not part of the first ID."""
+    respx_mock.post(CVSS_LOOKUP_URL).respond(200, json=cvss_answer)
+    result = runner.invoke(
+        app,
+        ["rank", "--format", "json"],
+        input=codecs.BOM_UTF8 + XZ.encode(),
+    )
+    assert ranked(result) == [(XZ, "HIGH")]
+
+
+def test_document_bom(runner, snapshot, tmp_path, vex_files):
+    """Documents may start with a byte order mark."""
+    paths = []
+    for name in vex_files:
+        path = tmp_path / f"bom-{Path(name).name}"
+        path.write_bytes(codecs.BOM_UTF8 + Path(name).read_bytes())
+        paths.append(str(path))
+    findings, vex = paths
+    result = runner.invoke(
+        app, ["rank", "--format", "json", "--input", findings, "--vex", vex]
+    )
+    assert json.loads(result.stdout)["summary"]["suppressed"] == 1
+
+
+def test_input_ignores_locale(snapshot):
+    """A document is read as UTF-8 even when the locale says otherwise."""
+    document = json.loads(IN_KEV_DOCUMENT)
+    document["findings"][0]["component"] = {"name": "café"}
+    result = CliRunner(charset="latin-1").invoke(
+        app,
+        ["rank", "--format", "json", "--input", "-"],
+        input=json.dumps(document, ensure_ascii=False).encode(),
+    )
+    [decision] = json.loads(result.stdout)["decisions"]
+    assert decision["finding_key"]["component"] == "café"
+
+
 def test_unwritable_cvss_cache(runner, snapshot, respx_mock, cvss_answer):
     """CVSS lookups that cannot be cached fail with a message."""
     respx_mock.post(CVSS_LOOKUP_URL).respond(200, json=cvss_answer)
@@ -908,6 +964,36 @@ def test_vex_table(runner, snapshot, vex_files):
     xz_row = next(line for line in lines if XZ in line)
     assert xz_row.split()[-1] == "not_affected"
     assert "suppressed 1" in result.stdout
+
+
+@pytest.mark.parametrize("args", [[], ["-v"], ["--format", "json"]])
+def test_control_characters(runner, snapshot, tmp_path, args):
+    """Escape sequences in documents are shown, never sent raw."""
+    finding = {"id": INTERNAL, "component": {"name": f"lib{ESCAPES}"}}
+    findings = tmp_path / "findings.json"
+    findings.write_text(json.dumps({"findings": [finding]}))
+    vex = tmp_path / "vex.json"
+    vex.write_text(openvex(f"no-purl{ESCAPES}"))
+    result = runner.invoke(
+        app, ["rank", "--input", str(findings), "--vex", str(vex), *args]
+    )
+    assert result.exit_code == 0, result.output
+    assert f"lib{ESCAPES_SHOWN}" in result.stdout
+    assert f"product no-purl{ESCAPES_SHOWN} has no purl" in result.stderr
+    assert not set(ESCAPES) & set(result.output)
+    if "json" in args:
+        # The same content, as the notation is JSON's own.
+        decision = json.loads(result.stdout)["decisions"][0]
+        assert decision["finding_key"]["component"] == f"lib{ESCAPES}"
+
+
+@pytest.mark.parametrize("vuln_id", [f"CVE-{ESCAPES}", f"{ESCAPES}/"])
+def test_control_characters_in_errors(runner, snapshot, vuln_id):
+    """Errors quoting an ID show its escape sequences, never send them."""
+    result = runner.invoke(app, ["rank"], input=vuln_id)
+    assert result.exit_code != 0
+    assert ESCAPES_SHOWN in Text.from_ansi(result.stderr).plain
+    assert not set(ESCAPES) & set(Text.from_ansi(result.stderr).plain)
 
 
 def test_vex_stdin(runner, snapshot, vex_files):

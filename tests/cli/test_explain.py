@@ -206,6 +206,37 @@ def test_explain_vex(runner, snapshot, tmp_path):
     assert decision.suppressed_by.status == "not_affected"
 
 
+def test_explain_control_characters(runner, snapshot, tmp_path):
+    """Escape sequences in a VEX document are shown, never sent raw."""
+    statement = {
+        "vulnerability": {"name": IN_KEV},
+        "products": [{"@id": PURL}],
+        "status": "not_affected",
+        "justification": "why\x1b\x9b",
+        "impact_statement": "impact\x1b\x9b",
+    }
+    path = tmp_path / "vex.json"
+    path.write_text(
+        json.dumps(
+            {
+                "@context": "https://openvex.dev/ns/v0.2.0",
+                "@id": "id\x1b\x9b",
+                "statements": [statement],
+            }
+        )
+    )
+    args = ["explain", IN_KEV, "--component", PURL, "--vex", str(path)]
+    result = runner.invoke(app, args)
+    fields = explained(result)
+    assert fields["Suppressed"] == r"not_affected, why\u001b\u009b"
+    assert fields["Impact"] == r"impact\u001b\u009b"
+    assert fields["VEX source"].startswith(r"openvex, id\u001b\u009b, ")
+    result = runner.invoke(app, [*args, "--format", "json"])
+    assert not {"\x1b", "\x9b"} & set(result.output)
+    decision = Decision.model_validate_json(result.stdout)
+    assert decision.suppressed_by.justification == "why\x1b\x9b"
+
+
 def test_explain_vex_needs_component(runner, snapshot, tmp_path):
     """Without --component, no statement can match."""
     path = tmp_path / "vex.json"

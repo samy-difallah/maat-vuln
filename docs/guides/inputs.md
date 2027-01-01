@@ -15,6 +15,8 @@ cat findings.json | maat rank --input -
 
 [VEX](vex.md) documents, given with `--vex`, are not findings: they suppress the findings they declare not affected or fixed.
 
+Files and stdin are read as UTF-8, whatever the locale, with or without a byte order mark. Any other encoding is an error.
+
 ## IDs
 
 Any vulnerability ID is accepted: CVE, GHSA, OSV, distribution advisories, internal IDs. IDs are uppercased. An ID that starts with `CVE-` but is not a well-formed CVE ID is an error.
@@ -84,7 +86,9 @@ VEX statements name products by package URL, so only a finding whose component h
 Findings with the same pivot ID and component key are merged into one decision, in the order they were read:
 
 - Aliases, CVSS values and sources are combined.
-- The first component is kept.
+- The first component is kept, with its package URL as written.
+
+Package URLs are compared in their canonical form (`pkg:pypi/Django` is `pkg:pypi/django`), without what tools write differently for the same package: the `distro` and `upstream` qualifiers, the `package-id` that Syft and Grype add to CycloneDX references, and the `v` of Go versions. A Debian epoch is the same as a qualifier (`?epoch=1`) or in the version (`1:`). Any other difference counts: the same package for two architectures gives two decisions.
 
 This is what lets several scanners, or a scanner and a hand-written document, be ranked together: each decision lists in `sources` every tool that reported it.
 

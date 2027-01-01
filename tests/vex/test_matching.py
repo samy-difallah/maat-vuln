@@ -55,6 +55,10 @@ def finding(vuln_id=LOG4SHELL, purl=LOG4J, aliases=()):
         ("pkg:PyPI/Foo_Bar@1.0", "pkg:pypi/foo-bar@1.0", True),
         ("pkg:npm/%40angular/core@1.0", "pkg:npm/@angular/core@1.0", True),
         ("pkg:npm/core@1.0", "pkg:npm/%40angular/core@1.0", False),
+        # Not every tool writes the v of Go versions.
+        ("pkg:golang/a.org/net@0.7.0", "pkg:golang/a.org/net@v0.7.0", True),
+        ("pkg:golang/a.org/net@v0.7.0", "pkg:golang/a.org/net@0.7.0", True),
+        ("pkg:golang/a.org/net@0.8.0", "pkg:golang/a.org/net@v0.7.0", False),
         ("not a purl", LOG4J, False),
         (LOG4J, "not a purl", False),
     ],
@@ -63,6 +67,50 @@ def test_purl_matching(vex_purl, finding_purl, matches):
     """Purls match in canonical form, qualifiers ignored."""
     found = find_suppression(
         finding(purl=finding_purl), [statement(products=[vex_purl])]
+    )
+    assert (found is not None) is matches
+
+
+@pytest.mark.parametrize(
+    "finding_purl",
+    ["pkg:deb/debian/a@4.13?epoch=1", "pkg:deb/debian/a@1%3A4.13"],
+)
+@pytest.mark.parametrize(
+    ("vex_purl", "matches"),
+    [
+        ("pkg:deb/debian/a@1%3A4.13", True),
+        ("pkg:deb/debian/a@4.13?epoch=1", True),
+        ("pkg:deb/debian/a@4.13", True),
+        ("pkg:deb/debian/a", True),
+        ("pkg:deb/debian/a@2%3A4.13", False),
+        ("pkg:deb/debian/a@4.13?epoch=2", False),
+        ("pkg:deb/debian/a@1%3A4.14", False),
+    ],
+)
+def test_epoch_matches_in_both_forms(vex_purl, matches, finding_purl):
+    """The verdict does not depend on how a tool writes the epoch.
+
+    Merged findings keep the first purl: it would otherwise depend on
+    the order of the input documents.
+    """
+    found = find_suppression(
+        finding(purl=finding_purl), [statement(products=[vex_purl])]
+    )
+    assert (found is not None) is matches
+
+
+@pytest.mark.parametrize(
+    ("vex_purl", "matches"),
+    [
+        ("pkg:deb/debian/a@1%3A4.13", False),
+        ("pkg:deb/debian/a@4.13?epoch=1", True),
+    ],
+)
+def test_epoch_only_in_vex(vex_purl, matches):
+    """An epoch the finding lacks counts in the version only."""
+    found = find_suppression(
+        finding(purl="pkg:deb/debian/a@4.13"),
+        [statement(products=[vex_purl])],
     )
     assert (found is not None) is matches
 

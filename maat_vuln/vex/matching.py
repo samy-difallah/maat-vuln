@@ -2,40 +2,40 @@
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from functools import cache
 
-from packageurl import PackageURL
-
-from maat_vuln.models import Finding, SuppressedBy, VexStatement
+from maat_vuln.models import (
+    Finding,
+    SuppressedBy,
+    VexStatement,
+    parse_purl,
+    split_epoch,
+)
 
 # Sorts statements without a timestamp before every dated one.
 EARLIEST = datetime.min.replace(tzinfo=UTC)
 
 
-@cache
-def _package(purl: str) -> PackageURL | None:
-    """Parse a purl into its canonical parts, ``None`` when malformed."""
-    try:
-        return PackageURL.from_string(purl)
-    except ValueError:
-        return None
-
-
 def _matches(vex_purl: str, finding_purl: str) -> bool:
     """Tell whether a VEX purl names the finding's component.
 
-    Qualifiers are ignored; a VEX purl without a version matches every
-    version of the package.
+    Qualifiers are ignored, except an epoch that both purls give; a VEX
+    purl without a version matches every version of the package.
     """
-    vex, found = _package(vex_purl), _package(finding_purl)
+    vex, found = parse_purl(vex_purl), parse_purl(finding_purl)
     if vex is None or found is None:
         return False
-    return (vex.type, vex.namespace, vex.name, vex.subpath) == (
+    if (vex.type, vex.namespace, vex.name, vex.subpath) != (
         found.type,
         found.namespace,
         found.name,
         found.subpath,
-    ) and vex.version in (None, found.version)
+    ):
+        return False
+    epoch, version = split_epoch(found)
+    if vex.version is None or epoch is None:
+        return vex.version in (None, found.version)
+    vex_epoch, vex_version = split_epoch(vex)
+    return vex_version == version and vex_epoch in (None, epoch)
 
 
 def find_suppression(

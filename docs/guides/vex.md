@@ -76,7 +76,7 @@ A statement applies to a finding when:
 - one of its vulnerability IDs is the finding's ID or one of its aliases, and
 - one of its package URLs names the finding's component.
 
-Package URLs are compared in their canonical form, as the [purl specification](https://github.com/package-url/purl-spec) defines it (`pkg:PyPI/Foo_Bar` is `pkg:pypi/foo-bar`), qualifiers ignored. A VEX purl without a version matches every version of the package; one with a version matches that version only. Version ranges are not read.
+Package URLs are compared in their canonical form, as the [purl specification](https://github.com/package-url/purl-spec) defines it (`pkg:PyPI/Foo_Bar` is `pkg:pypi/foo-bar`), qualifiers and the `v` of Go versions ignored. A Debian epoch is read from the version (`1:4.13`) or from the `epoch` qualifier (`4.13?epoch=1`): when both package URLs give one, they must be equal, and a VEX purl without an epoch matches any epoch. A VEX purl without a version matches every version of the package; one with a version matches that version only. Version ranges are not read.
 
 A finding without a component purl is never suppressed: give `maat explain --vex` the purl with `--component`.
 

@@ -131,9 +131,11 @@ class GrypeAdapter:
             if not match.vulnerability.is_cve() and len(cves) > 1:
                 # Split here, not when merging, so that each CVE keeps
                 # the CVSS values of its own related record.
+                others = [r.id for r in match.related if not r.is_cve()]
                 findings.extend(
                     Finding(
                         id=cve,
+                        aliases=[match.vulnerability.id, *others],
                         component=component,
                         cvss=_cvss(records),
                         sources=[source],

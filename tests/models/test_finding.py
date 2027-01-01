@@ -173,3 +173,68 @@ def test_merge_keeps_distinct_keys_in_order():
         FindingKey(id="CVE-2024-0001", component="a"),
         FindingKey(id="CVE-2024-0001", component="b"),
     ]
+
+
+def on_purls(*purls):
+    """Report one CVE on each component purl."""
+    return [
+        Finding(id="CVE-2024-0001", component=Component(purl=purl))
+        for purl in purls
+    ]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        # Trivy and Grype on Debian, Alpine, Red Hat and a Go binary.
+        (
+            "pkg:deb/debian/libssl3@3.0.14-1?arch=amd64&distro=debian-12.7",
+            "pkg:deb/debian/libssl3@3.0.14-1"
+            "?arch=amd64&distro=debian-12&upstream=openssl",
+        ),
+        (
+            "pkg:apk/alpine/libssl1.1@1.1.1k-r0?arch=x86_64&distro=3.14.0",
+            "pkg:apk/alpine/libssl1.1@1.1.1k-r0"
+            "?arch=x86_64&distro=alpine-3.14.0&upstream=openssl",
+        ),
+        (
+            "pkg:rpm/redhat/gawk@5.1.0-6.el9?arch=x86_64&distro=redhat-9.1",
+            "pkg:rpm/redhat/gawk@5.1.0-6.el9?arch=x86_64&distro=rhel-9.1"
+            "&upstream=gawk-5.1.0-6.el9.src.rpm",
+        ),
+        # Debian epoch: a qualifier for Trivy, in the version for Grype.
+        (
+            "pkg:deb/debian/login@4.13-1%2Bb1?arch=amd64&epoch=1",
+            "pkg:deb/debian/login@1%3A4.13-1%2Bb1?arch=amd64",
+        ),
+        # Syft and Grype identify each package in the bom-refs they write.
+        (
+            "pkg:pypi/aiohttp@3.9.1",
+            "pkg:pypi/aiohttp@3.9.1?package-id=b884ad4c8539df96",
+        ),
+        ("pkg:golang/stdlib@v1.27.0", "pkg:golang/stdlib@1.27.0"),
+        ("pkg:pypi/Django@4.2", "pkg:pypi/django@4.2"),
+    ],
+)
+def test_merge_same_package_across_tools(first, second):
+    """Two spellings of a package merge; the first purl is kept."""
+    for purls in ((first, second), (second, first)):
+        [merged] = merge_findings(on_purls(*purls))
+        assert merged.component.purl == purls[0]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("pkg:deb/debian/a@1?arch=amd64", "pkg:deb/debian/a@1?arch=arm64"),
+        ("pkg:deb/debian/a@1", "pkg:deb/ubuntu/a@1"),
+        ("pkg:deb/debian/a@1?epoch=1", "pkg:deb/debian/a@1"),
+        ("pkg:npm/a@v1", "pkg:npm/a@1"),
+        ("pkg:golang/a@v1.0.0", "pkg:golang/a"),
+        ("not a purl", "Not a purl"),
+    ],
+)
+def test_merge_keeps_different_packages(first, second):
+    """Another architecture, distribution or version is not merged."""
+    findings = on_purls(first, second)
+    assert merge_findings(findings) == findings

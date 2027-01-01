@@ -34,7 +34,7 @@ For every format:
 
 ### CycloneDX
 
-Each vulnerability gives one finding per component it affects, found through the `affects` references. Only CVSS ratings are read (`scoreMethod` `CVSSv2`, `CVSSv3`, `CVSSv31` or `CVSSv4`); OWASP, SSVC and other ratings are ignored. The tool is the one named in the BOM's metadata, `cyclonedx` when it names none.
+Each vulnerability gives one finding per component it affects, found through the `affects` references. A reference to no component of the BOM gives the package URL it holds, when it is one or is a [BOM-Link](https://cyclonedx.org/capabilities/bomlink/) ending in one, so that [VEX](vex.md) statements apply; any other is kept as the component's `bom_ref`. Only CVSS ratings are read (`scoreMethod` `CVSSv2`, `CVSSv3`, `CVSSv31` or `CVSSv4`); OWASP, SSVC and other ratings are ignored. The tool is the one named in the BOM's metadata, `cyclonedx` when it names none.
 
 The `analysis` of a vulnerability, CycloneDX VEX, is not read by `--input`: pass the same file to `--vex` as well (see [VEX](vex.md)).
 
@@ -42,17 +42,17 @@ Grype's CycloneDX output (`-o cyclonedx-json`) names each vulnerability by its G
 
 ### Trivy
 
-Vendor advisory IDs (`VendorIDs`) are not kept as aliases, since one advisory often covers several vulnerabilities.
+Vendor advisory IDs (`VendorIDs`) are not kept as aliases, since one advisory often covers several vulnerabilities. A [VEX](vex.md) statement that names only the advisory therefore does not apply to Trivy's findings: it must name the CVE.
 
 ### Grype
 
-A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cover several CVEs. Grype lists each CVE as a related vulnerability with its own CVSS values, so Maat splits such a match into one finding per CVE, each with its own CVSS.
+A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cover several CVEs. Grype lists each CVE as a related vulnerability with its own CVSS values, so Maat splits such a match into one finding per CVE, each with its own CVSS, and with the advisory ID and any other related ID that is not a CVE as aliases. A [VEX](vex.md) statement that names the advisory therefore applies to all its CVEs, on the package it names.
 
 ### OSV-Scanner
 
 - OSV records give CVSS as bare vectors, without base score, so no CVSS is read from them: it is looked up instead.
 - When a record has no CVE among its ID and aliases, the CVEs listed in its `related` and `upstream` fields become aliases. A PyPI advisory often lists its CVE only as related.
-- OSV-Scanner writes Go module versions without their `v` (`@1.6.3`), unlike the other tools; Maat puts it back in the package URL, so the same Go component merges across tools.
+- OSV-Scanner writes Go module versions without their `v` (`@1.6.3`), unlike the other tools; Maat puts it back in the package URL.
 - The report does not record the OSV-Scanner version, so `tool_version` is empty.
 
 ## Combining several tools
@@ -63,4 +63,4 @@ A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cove
 maat rank --input trivy.json --input grype.json --input osv-scanner.json --input findings.json
 ```
 
-Findings of the same vulnerability and component are [merged](inputs.md#merging): a vulnerability reported by three tools gives one decision, whose `sources` lists all three, and whose CVSS values are combined. A vulnerability found by one tool only still gets its decision. Since Maat merges on the package URL, tools that write the same purl for the same package agree.
+Findings of the same vulnerability and component are [merged](inputs.md#merging): a vulnerability reported by three tools gives one decision, whose `sources` lists all three, and whose CVSS values are combined. A vulnerability found by one tool only still gets its decision. Maat merges on the package URL and ignores the [differences between tools](inputs.md#merging) in how they write it, such as the `upstream` qualifier that only Grype adds.

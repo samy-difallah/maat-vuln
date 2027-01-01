@@ -4,12 +4,10 @@ import logging
 
 from pydantic import AwareDatetime, BaseModel, Field, JsonValue
 
-from maat_vuln.models import VexStatement, VexStatus
+from maat_vuln.models import VexStatement, VexStatus, purl_from_ref
 from maat_vuln.vex.registry import document_sha256
 
 BOM_FORMAT = "CycloneDX"
-BOM_LINK_PREFIX = "urn:cdx:"
-PURL_PREFIX = "pkg:"
 # Suppressing ``analysis.state`` values, under their OpenVEX names.
 STATUSES: dict[str, VexStatus] = {
     "not_affected": "not_affected",
@@ -88,20 +86,6 @@ def _index(components: list[_Component]) -> dict[str, str]:
     return index
 
 
-def _purl(ref: str, index: dict[str, str]) -> str | None:
-    """Resolve an ``affects`` ref to a purl, ``None`` when it has none.
-
-    A ref names a component of the document, or is itself a purl, or is
-    a BOM-Link whose bom-ref part is a purl, as Syft and cdxgen write.
-    """
-    if ref in index:
-        return index[ref]
-    if ref.startswith(BOM_LINK_PREFIX):
-        # The first "#" ends the BOM-Link; a purl subpath may hold more.
-        ref = ref.partition("#")[2]
-    return ref if ref.startswith(PURL_PREFIX) else None
-
-
 class CycloneDxFormat:
     """Reads the vulnerability analyses of a CycloneDX JSON BOM."""
 
@@ -132,14 +116,15 @@ class CycloneDxFormat:
                 continue
             purls = []
             for affects in vuln.affects:
-                if purl := _purl(affects.ref, index):
+                ref = affects.ref
+                if purl := index.get(ref) or purl_from_ref(ref):
                     purls.append(purl)
                 else:
                     logger.warning(
                         "CycloneDX statement on %s: ref %s has no purl,"
                         " ignored",
                         vuln.id,
-                        affects.ref,
+                        ref,
                     )
             if not vuln.affects:
                 logger.warning(

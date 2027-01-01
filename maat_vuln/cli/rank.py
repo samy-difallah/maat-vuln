@@ -25,8 +25,10 @@ from maat_vuln.cli.common import (
     VexOption,
     fail_cleanly,
     library_warnings,
+    printable,
     priority_label,
     read_document,
+    read_text,
     read_vex,
     refuse_file_name,
     resolve_snapshot,
@@ -92,7 +94,7 @@ class _StepHandler(logging.Handler):
             self._started = True
         # Unwrapped, so URLs and IDs copy in one piece.
         self._console.print(
-            self.format(record),
+            printable(self.format(record)),
             style=LOG_STYLE,
             markup=False,
             highlight=False,
@@ -140,7 +142,7 @@ def _read_findings(
         typer.BadParameter: stdin given twice as --input, nothing given
             and stdin is a terminal, or a file name or JSON document
             given in place of IDs.
-        DocumentError: an input document cannot be read.
+        DocumentError: an input document or stdin cannot be read.
         ValidationError: an ID is invalid.
     """
     if [document.name for document in documents].count(STDIN_NAME) > 1:
@@ -159,7 +161,7 @@ def _read_findings(
             raise typer.BadParameter(
                 "give IDs, --input FILE or IDs on stdin", param_hint=IDS_HINT
             )
-        text = sys.stdin.read().strip()
+        text = read_text(sys.stdin).strip()
         if text.startswith(JSON_OPENINGS):
             raise typer.BadParameter(
                 "stdin holds a JSON document, not IDs; read it with --input -",
@@ -223,7 +225,7 @@ def _table(*columns: str) -> Table:
 
 def _cell(value: str | None, style: str = "") -> Text:
     """Style a table cell; a missing value shows an unstyled dash."""
-    return Text(value, style) if value else Text(ABSENT)
+    return Text(printable(value), style) if value else Text(ABSENT)
 
 
 def _row(
@@ -440,6 +442,6 @@ def rank(
     if quiet:
         return
     if output is OutputFormat.JSON:
-        typer.echo(report.model_dump_json(indent=2))
+        typer.echo(printable(report.model_dump_json(indent=2)))
     else:
         _print_table(report)
