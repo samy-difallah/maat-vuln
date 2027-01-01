@@ -63,4 +63,4 @@ A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cove
 maat rank --input trivy.json --input grype.json --input osv-scanner.json --input findings.json
 ```
 
-Findings of the same vulnerability and component are [merged](inputs.md#merging): a vulnerability reported by three tools gives one decision, whose `sources` lists all three, and whose CVSS values are combined. A vulnerability found by one tool only still gets its decision. Since Maat merges on the package URL, tools that write the same purl for the same package agree.
+Findings of the same vulnerability and component are [merged](inputs.md#merging): a vulnerability reported by three tools gives one decision, whose `sources` lists all three, and whose CVSS values are combined. A vulnerability found by one tool only still gets its decision. Maat merges on the package URL and ignores the [differences between tools](inputs.md#merging) in how they write it, such as the `upstream` qualifier that only Grype adds.

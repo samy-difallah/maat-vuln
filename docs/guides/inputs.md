@@ -84,7 +84,9 @@ VEX statements name products by package URL, so only a finding whose component h
 Findings with the same pivot ID and component key are merged into one decision, in the order they were read:
 
 - Aliases, CVSS values and sources are combined.
-- The first component is kept.
+- The first component is kept, with its package URL as written.
+
+Package URLs are compared in their canonical form (`pkg:pypi/Django` is `pkg:pypi/django`), without what tools write differently for the same package: the `distro` and `upstream` qualifiers, and the `v` of Go versions. Any other difference counts: the same package for two architectures gives two decisions.
 
 This is what lets several scanners, or a scanner and a hand-written document, be ranked together: each decision lists in `sources` every tool that reported it.
 
