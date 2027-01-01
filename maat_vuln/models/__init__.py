@@ -11,6 +11,8 @@ from maat_vuln.models.finding import (
     Provenance,
     VulnId,
     merge_findings,
+    parse_purl,
+    split_epoch,
 )
 from maat_vuln.models.input import SCHEMA_VERSION, FindingsInput
 from maat_vuln.models.report import (
@@ -73,4 +75,6 @@ __all__ = [
     "VexStatus",
     "VulnId",
     "merge_findings",
+    "parse_purl",
+    "split_epoch",
 ]

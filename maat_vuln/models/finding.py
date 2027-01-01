@@ -2,8 +2,10 @@
 
 import re
 from collections.abc import Iterable
+from functools import cache
 from typing import Annotated, Literal, Self
 
+from packageurl import PackageURL
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -14,6 +16,14 @@ from pydantic import (
 
 CVE_PREFIX = "CVE-"
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}")
+
+GO_PURL_TYPE = "golang"
+GO_VERSION_PREFIX = "v"
+# They describe where a package comes from, each tool in its own way, not
+# which package it is.
+IGNORED_QUALIFIERS = frozenset({"distro", "upstream"})
+EPOCH_QUALIFIER = "epoch"
+EPOCH_PATTERN = re.compile(r"(\d+):(.+)")
 
 
 def _check_cve(vuln_id: str) -> str:
@@ -38,6 +48,32 @@ VulnId = Annotated[
 
 CvssVersion = Literal["4.0", "3.1", "3.0", "2.0"]
 CvssScore = Annotated[float, Field(ge=0, le=10)]
+
+
+@cache
+def parse_purl(purl: str) -> PackageURL | None:
+    """Parse a purl to compare it, ``None`` when malformed.
+
+    The ``v`` of Go versions is dropped, as not every tool writes it.
+    """
+    try:
+        package = PackageURL.from_string(purl)
+    except ValueError:
+        return None
+    if package.type == GO_PURL_TYPE and package.version:
+        version = package.version.removeprefix(GO_VERSION_PREFIX)
+        return package._replace(version=version)
+    return package
+
+
+def split_epoch(package: PackageURL) -> tuple[str | None, str | None]:
+    """Split a purl's version into its epoch and the version without it.
+
+    Trivy writes a Debian epoch as a qualifier, Grype in the version.
+    """
+    if match := EPOCH_PATTERN.fullmatch(package.version or ""):
+        return match[1], match[2]
+    return package.qualifiers.get(EPOCH_QUALIFIER), package.version
 
 
 class Component(BaseModel):
@@ -151,15 +187,35 @@ class Finding(BaseModel):
         )
 
 
-def merge_findings(findings: Iterable[Finding]) -> list[Finding]:
-    """Split advisories per CVE, then merge findings that share a key.
+def _merge_key(finding: Finding) -> FindingKey:
+    """Key of a finding, the same however its tool writes the purl."""
+    key = finding.key
+    package = parse_purl(key.component) if key.component else None
+    if package is None:
+        return key
+    qualifiers = {
+        name: value
+        for name, value in package.qualifiers.items()
+        if name not in IGNORED_QUALIFIERS
+    }
+    epoch, version = split_epoch(package)
+    if epoch:
+        qualifiers[EPOCH_QUALIFIER] = epoch
+    purl = package._replace(version=version, qualifiers=qualifiers)
+    return FindingKey(id=key.id, component=purl.to_string())
 
-    Merged findings keep their first-seen order: aliases, CVSS values
-    and sources are unioned; the first finding's component is kept.
+
+def merge_findings(findings: Iterable[Finding]) -> list[Finding]:
+    """Split advisories per CVE, then merge those on the same component.
+
+    Purls are compared in canonical form, without the qualifiers and
+    the Go ``v`` that tools write differently. Merged findings keep
+    their first-seen order: aliases, CVSS values and sources are
+    unioned; the first finding's component is kept.
     """
     merged: dict[FindingKey, Finding] = {}
     for finding in (part for f in findings for part in f.per_cve()):
-        key = finding.key
+        key = _merge_key(finding)
         merged[key] = (
             merged[key].merged_with(finding) if key in merged else finding
         )
