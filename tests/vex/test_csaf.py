@@ -49,6 +49,48 @@ def test_relationship_takes_its_component_purl(csaf):
     assert nghttp2.impact_statement is None
 
 
+def test_relationship_to_a_later_relationship(csaf):
+    """A chain of relationships resolves whatever their order."""
+    relationships = csaf["product_tree"]["relationships"]
+    component = relationships[0]["full_product_name"]["product_id"]
+    for reference, product_id in [(component, "inner"), ("inner", "outer")]:
+        relationships.insert(
+            0,
+            {
+                "product_reference": reference,
+                "full_product_name": {"product_id": product_id},
+            },
+        )
+    status = csaf["vulnerabilities"][0]["product_status"]
+    status["fixed"] = ["outer", "inner", component]
+    assert [s.products for s in CSAF.parse(csaf)[:3]] == [
+        ["pkg:rpm/redhat/nghttp2@1.33.0-5.el8_8.3?arch=src"]
+    ] * 3
+
+
+def test_circular_relationships_have_no_purl(csaf, caplog):
+    """Relationships that reference each other are ignored, warned."""
+    csaf["product_tree"]["relationships"] = [
+        {
+            "product_reference": reference,
+            "full_product_name": {"product_id": product_id},
+        }
+        for reference, product_id in [("b", "a"), ("a", "b"), ("c", "c")]
+    ]
+    status = csaf["vulnerabilities"][0]["product_status"]
+    status["fixed"] = ["a", "b", "c"]
+    with caplog.at_level(logging.WARNING):
+        statements = CSAF.parse(csaf)
+    assert "fixed" not in {
+        s.status for s in statements if "CVE-2023-44487" in s.vulnerabilities
+    }
+    assert [m for m in caplog.messages if "vendored" not in m][:3] == [
+        f"CSAF statement on CVE-2023-44487: product {product_id} has no"
+        " purl, ignored"
+        for product_id in "abc"
+    ]
+
+
 def test_flag_by_group_and_impact_threat(csaf):
     """The flag names the product by group; only impact threats count."""
     x_net = CSAF.parse(csaf)[1]
