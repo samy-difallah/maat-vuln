@@ -6,7 +6,6 @@ precedence of the design comes for free.
 """
 
 import tomllib
-from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -33,7 +32,7 @@ class Config(BaseModel):
     cache_dir: str | None = None
     concurrency: PositiveInt | None = None
     max_age: PositiveInt | None = None
-    stale_after: PositiveInt = STALE_AFTER // timedelta(hours=1)
+    stale_after: PositiveInt = STALE_AFTER
     format: Literal["table", "json"] | None = None
     min_priority: Priority | None = None
 
@@ -65,7 +64,7 @@ def load_config(ctx: typer.Context, path: Path | None) -> None:
     if path is None and (local := Path(CONFIG_FILE)).is_file():
         path = local
     config = Config() if path is None else _read(path)
-    ctx.meta[STALE_AFTER_KEY] = timedelta(hours=config.stale_after)
+    ctx.meta[STALE_AFTER_KEY] = config.stale_after
     values = config.model_dump(exclude_none=True)
 
     def pick(**params: str) -> dict[str, object]:

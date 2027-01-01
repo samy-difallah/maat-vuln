@@ -533,6 +533,7 @@ def test_stale_snapshot(runner, aged):
         (["-q"], 30),
         (["--snapshot", "{id}"], 30),
         (["--max-age", "48"], 30),
+        (["--max-age", str(10**12)], 30),
     ],
 )
 def test_no_stale_warning(runner, snapshot, aged, args, hours):

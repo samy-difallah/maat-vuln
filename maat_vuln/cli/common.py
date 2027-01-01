@@ -41,9 +41,9 @@ PRIORITY_STYLES = {
 }
 UNSCORED = "unscored"
 FETCH_STATUS = "Fetching the KEV and EPSS feeds…"
-# Age past which reusing the latest snapshot warns, unless --max-age;
+# Hours past which reusing the latest snapshot warns, unless --max-age;
 # stale_after in maat.toml replaces it, through ctx.meta under this key.
-STALE_AFTER = timedelta(hours=24)
+STALE_AFTER = 24
 STALE_AFTER_KEY = "maat_vuln.stale_after"
 HOUR = timedelta(hours=1)
 # Name of Click's ParameterSource for a value typed on the command line.
@@ -334,7 +334,8 @@ def resolve_snapshot(
     logger.info("Looking for the latest snapshot in %s", root)
     if (snapshot := latest_snapshot(root)) is not None:
         age = datetime.now(UTC) - snapshot.manifest.created_at
-        if max_age is not None and age >= max_age * HOUR:
+        # Any number of hours compares; a timedelta of them may overflow.
+        if max_age is not None and age / HOUR >= max_age:
             logger.info(
                 "The latest snapshot is %d hours old, not younger than"
                 " --max-age: fetching a new one",
@@ -346,7 +347,7 @@ def resolve_snapshot(
             snapshot.manifest.snapshot_id,
             timestamp(snapshot.manifest.created_at),
         )
-        stale = age > ctx.meta[STALE_AFTER_KEY]
+        stale = age / HOUR > ctx.meta[STALE_AFTER_KEY]
         if max_age is None and stale and not quiet:
             typer.echo(
                 # A blank line first, as the report starts with one.

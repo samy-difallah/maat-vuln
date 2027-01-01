@@ -105,7 +105,7 @@ def test_max_age(runner, snapshot, config, aged, feeds):
 
 
 @pytest.mark.parametrize(
-    ("stale_after", "warned"), [(None, True), (48, False)]
+    ("stale_after", "warned"), [(None, True), (48, False), (10**12, False)]
 )
 def test_stale_after(runner, config, aged, stale_after, warned):
     """``stale_after`` sets the age of the stale snapshot warning."""
