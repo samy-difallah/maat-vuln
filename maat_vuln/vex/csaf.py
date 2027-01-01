@@ -142,22 +142,33 @@ def _index(tree: _ProductTree) -> dict[str, str]:
     """Map the ID of every product with a purl to that purl.
 
     A relationship without its own purl takes that of the product it
-    references, the component: Red Hat writes its statuses that way.
+    references, the component: Red Hat writes its statuses that way. That
+    product may be another relationship, listed before or after it.
     """
+    products = [
+        *_products(tree.branches),
+        *tree.full_product_names,
+        *(link.full_product_name for link in tree.relationships),
+    ]
     index = {
         product.product_id: product.product_identification_helper.purl
-        for product in [*_products(tree.branches), *tree.full_product_names]
+        for product in products
         if product.product_identification_helper.purl
     }
-    # shortcut: a relationship referencing a later relationship stays
-    # unresolved; follow chains if a publisher writes them.
-    for relationship in tree.relationships:
-        product = relationship.full_product_name
-        purl = product.product_identification_helper.purl or index.get(
-            relationship.product_reference
-        )
-        if purl:
-            index[product.product_id] = purl
+    references = {
+        link.full_product_name.product_id: link.product_reference
+        for link in tree.relationships
+        if not link.full_product_name.product_identification_helper.purl
+    }
+    for start in list(references):
+        chain = []
+        product_id = start
+        # Popping visits each relationship once, so a loop ends too.
+        while product_id in references:
+            chain.append(product_id)
+            product_id = references.pop(product_id)
+        if product_id in index:
+            index.update(dict.fromkeys(chain, index[product_id]))
     return index
 
 
