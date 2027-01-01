@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from maat_vuln import load_findings
 from maat_vuln.adapters import load_adapters
 from maat_vuln.models import Component, CvssInput, Provenance
+from maat_vuln.vex import find_suppression, load_vex
 
 CYCLONEDX = "cyclonedx"
 FIXTURE = Path(__file__).parent / "fixtures" / "cyclonedx.json"
@@ -59,6 +60,37 @@ def test_one_finding_per_affected_component(findings):
         ("GHSA-XXXX-YYYY-ZZZZ", Component(name="demo-app", version="1.0.0")),
         ("CVE-2024-0001", None),
     ]
+
+
+@pytest.mark.parametrize(
+    ("ref", "components", "expected"),
+    [
+        (LOG4J, [], Component(purl=LOG4J)),
+        (f"urn:cdx:x/1#{LOG4J}#sub", [], Component(purl=f"{LOG4J}#sub")),
+        (
+            LOG4J,
+            [{"bom-ref": LOG4J, "name": "log4j-core"}],
+            Component(purl=LOG4J, name="log4j-core"),
+        ),
+    ],
+    ids=["purl", "bom-link", "component-without-purl"],
+)
+def test_purl_refs(ref, components, expected):
+    """A ref that holds a purl gives it, so the BOM's own VEX applies."""
+    document = {
+        "bomFormat": "CycloneDX",
+        "components": components,
+        "vulnerabilities": [
+            {
+                "id": "CVE-2021-44228",
+                "affects": [{"ref": ref}],
+                "analysis": {"state": "not_affected"},
+            }
+        ],
+    }
+    [finding] = load_findings(document)
+    assert finding.component == expected
+    assert find_suppression(finding, load_vex(document)) is not None
 
 
 def test_references_become_aliases(findings):

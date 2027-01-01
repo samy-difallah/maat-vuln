@@ -207,6 +207,11 @@ def on_purls(*purls):
             "pkg:deb/debian/login@4.13-1%2Bb1?arch=amd64&epoch=1",
             "pkg:deb/debian/login@1%3A4.13-1%2Bb1?arch=amd64",
         ),
+        # Syft and Grype identify each package in the bom-refs they write.
+        (
+            "pkg:pypi/aiohttp@3.9.1",
+            "pkg:pypi/aiohttp@3.9.1?package-id=b884ad4c8539df96",
+        ),
         ("pkg:golang/stdlib@v1.27.0", "pkg:golang/stdlib@1.27.0"),
         ("pkg:pypi/Django@4.2", "pkg:pypi/django@4.2"),
     ],

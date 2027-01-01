@@ -34,7 +34,7 @@ For every format:
 
 ### CycloneDX
 
-Each vulnerability gives one finding per component it affects, found through the `affects` references. Only CVSS ratings are read (`scoreMethod` `CVSSv2`, `CVSSv3`, `CVSSv31` or `CVSSv4`); OWASP, SSVC and other ratings are ignored. The tool is the one named in the BOM's metadata, `cyclonedx` when it names none.
+Each vulnerability gives one finding per component it affects, found through the `affects` references. A reference to no component of the BOM gives the package URL it holds, when it is one or is a [BOM-Link](https://cyclonedx.org/capabilities/bomlink/) ending in one, so that [VEX](vex.md) statements apply; any other is kept as the component's `bom_ref`. Only CVSS ratings are read (`scoreMethod` `CVSSv2`, `CVSSv3`, `CVSSv31` or `CVSSv4`); OWASP, SSVC and other ratings are ignored. The tool is the one named in the BOM's metadata, `cyclonedx` when it names none.
 
 The `analysis` of a vulnerability, CycloneDX VEX, is not read by `--input`: pass the same file to `--vex` as well (see [VEX](vex.md)).
 

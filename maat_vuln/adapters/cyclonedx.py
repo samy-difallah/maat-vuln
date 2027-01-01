@@ -8,6 +8,7 @@ from maat_vuln.models import (
     CvssVersion,
     Finding,
     Provenance,
+    purl_from_ref,
 )
 
 BOM_FORMAT = "CycloneDX"
@@ -109,12 +110,18 @@ def _index(components: list[_Component]) -> dict[str, Component]:
             # bom-refs only mean something inside the document, so the
             # finding keeps the purl, or the name and version, instead.
             index[component.bom_ref] = Component(
-                purl=component.purl,
+                purl=component.purl or purl_from_ref(component.bom_ref),
                 name=component.name,
                 version=component.version,
             )
         index |= _index(component.components)
     return index
+
+
+def _unlisted(ref: str) -> Component:
+    """The component of a ref that names no component of the BOM."""
+    purl = purl_from_ref(ref)
+    return Component(purl=purl) if purl else Component(bom_ref=ref)
 
 
 class CycloneDxAdapter:
@@ -133,8 +140,8 @@ class CycloneDxAdapter:
         """Read one finding per vulnerability and affected component.
 
         A vulnerability affecting no component gives one finding without
-        component; a reference to no component of the BOM keeps the
-        bom-ref as the component.
+        component; a reference to no component of the BOM gives the purl
+        it holds, otherwise keeps the bom-ref as the component.
 
         Raises:
             ValidationError: the BOM or one of its findings is invalid.
@@ -165,7 +172,7 @@ class CycloneDxAdapter:
                     id=vuln.id,
                     aliases=[reference.id for reference in vuln.references],
                     component=(
-                        components.get(ref, Component(bom_ref=ref))
+                        components.get(ref) or _unlisted(ref)
                         if ref is not None
                         else None
                     ),
