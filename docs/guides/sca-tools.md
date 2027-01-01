@@ -52,7 +52,7 @@ A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cove
 
 - OSV records give CVSS as bare vectors, without base score, so no CVSS is read from them: it is looked up instead.
 - When a record has no CVE among its ID and aliases, the CVEs listed in its `related` and `upstream` fields become aliases. A PyPI advisory often lists its CVE only as related.
-- OSV-Scanner writes Go module versions without their `v` (`@1.6.3`), unlike the other tools; Maat puts it back in the package URL, so the same Go component merges across tools.
+- OSV-Scanner writes Go module versions without their `v` (`@1.6.3`), unlike the other tools; Maat puts it back in the package URL.
 - The report does not record the OSV-Scanner version, so `tool_version` is empty.
 
 ## Combining several tools

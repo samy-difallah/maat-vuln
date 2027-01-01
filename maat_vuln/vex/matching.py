@@ -2,23 +2,16 @@
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from functools import cache
 
-from packageurl import PackageURL
-
-from maat_vuln.models import Finding, SuppressedBy, VexStatement
+from maat_vuln.models import (
+    Finding,
+    SuppressedBy,
+    VexStatement,
+    parse_purl,
+)
 
 # Sorts statements without a timestamp before every dated one.
 EARLIEST = datetime.min.replace(tzinfo=UTC)
-
-
-@cache
-def _package(purl: str) -> PackageURL | None:
-    """Parse a purl into its canonical parts, ``None`` when malformed."""
-    try:
-        return PackageURL.from_string(purl)
-    except ValueError:
-        return None
 
 
 def _matches(vex_purl: str, finding_purl: str) -> bool:
@@ -27,7 +20,7 @@ def _matches(vex_purl: str, finding_purl: str) -> bool:
     Qualifiers are ignored; a VEX purl without a version matches every
     version of the package.
     """
-    vex, found = _package(vex_purl), _package(finding_purl)
+    vex, found = parse_purl(vex_purl), parse_purl(finding_purl)
     if vex is None or found is None:
         return False
     return (vex.type, vex.namespace, vex.name, vex.subpath) == (

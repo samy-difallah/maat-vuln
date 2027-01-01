@@ -55,6 +55,10 @@ def finding(vuln_id=LOG4SHELL, purl=LOG4J, aliases=()):
         ("pkg:PyPI/Foo_Bar@1.0", "pkg:pypi/foo-bar@1.0", True),
         ("pkg:npm/%40angular/core@1.0", "pkg:npm/@angular/core@1.0", True),
         ("pkg:npm/core@1.0", "pkg:npm/%40angular/core@1.0", False),
+        # Not every tool writes the v of Go versions.
+        ("pkg:golang/a.org/net@0.7.0", "pkg:golang/a.org/net@v0.7.0", True),
+        ("pkg:golang/a.org/net@v0.7.0", "pkg:golang/a.org/net@0.7.0", True),
+        ("pkg:golang/a.org/net@0.8.0", "pkg:golang/a.org/net@v0.7.0", False),
         ("not a purl", LOG4J, False),
         (LOG4J, "not a purl", False),
     ],
