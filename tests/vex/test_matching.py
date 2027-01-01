@@ -71,6 +71,50 @@ def test_purl_matching(vex_purl, finding_purl, matches):
     assert (found is not None) is matches
 
 
+@pytest.mark.parametrize(
+    "finding_purl",
+    ["pkg:deb/debian/a@4.13?epoch=1", "pkg:deb/debian/a@1%3A4.13"],
+)
+@pytest.mark.parametrize(
+    ("vex_purl", "matches"),
+    [
+        ("pkg:deb/debian/a@1%3A4.13", True),
+        ("pkg:deb/debian/a@4.13?epoch=1", True),
+        ("pkg:deb/debian/a@4.13", True),
+        ("pkg:deb/debian/a", True),
+        ("pkg:deb/debian/a@2%3A4.13", False),
+        ("pkg:deb/debian/a@4.13?epoch=2", False),
+        ("pkg:deb/debian/a@1%3A4.14", False),
+    ],
+)
+def test_epoch_matches_in_both_forms(vex_purl, matches, finding_purl):
+    """The verdict does not depend on how a tool writes the epoch.
+
+    Merged findings keep the first purl: it would otherwise depend on
+    the order of the input documents.
+    """
+    found = find_suppression(
+        finding(purl=finding_purl), [statement(products=[vex_purl])]
+    )
+    assert (found is not None) is matches
+
+
+@pytest.mark.parametrize(
+    ("vex_purl", "matches"),
+    [
+        ("pkg:deb/debian/a@1%3A4.13", False),
+        ("pkg:deb/debian/a@4.13?epoch=1", True),
+    ],
+)
+def test_epoch_only_in_vex(vex_purl, matches):
+    """An epoch the finding lacks counts in the version only."""
+    found = find_suppression(
+        finding(purl="pkg:deb/debian/a@4.13"),
+        [statement(products=[vex_purl])],
+    )
+    assert (found is not None) is matches
+
+
 def test_alias_matches():
     """A statement naming one of the finding's aliases applies."""
     statements = [statement(vulnerabilities=["GHSA-JFH8-C2JP-5V3Q"])]

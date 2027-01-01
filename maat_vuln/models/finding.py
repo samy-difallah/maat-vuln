@@ -23,6 +23,7 @@ GO_VERSION_PREFIX = "v"
 # which package it is.
 IGNORED_QUALIFIERS = frozenset({"distro", "upstream"})
 EPOCH_QUALIFIER = "epoch"
+EPOCH_PATTERN = re.compile(r"(\d+):(.+)")
 
 
 def _check_cve(vuln_id: str) -> str:
@@ -63,6 +64,16 @@ def parse_purl(purl: str) -> PackageURL | None:
         version = package.version.removeprefix(GO_VERSION_PREFIX)
         return package._replace(version=version)
     return package
+
+
+def split_epoch(package: PackageURL) -> tuple[str | None, str | None]:
+    """Split a purl's version into its epoch and the version without it.
+
+    Trivy writes a Debian epoch as a qualifier, Grype in the version.
+    """
+    if match := EPOCH_PATTERN.fullmatch(package.version or ""):
+        return match[1], match[2]
+    return package.qualifiers.get(EPOCH_QUALIFIER), package.version
 
 
 class Component(BaseModel):
@@ -187,10 +198,9 @@ def _merge_key(finding: Finding) -> FindingKey:
         for name, value in package.qualifiers.items()
         if name not in IGNORED_QUALIFIERS
     }
-    version = package.version
-    # Trivy writes a Debian epoch as a qualifier, Grype in the version.
-    if epoch := qualifiers.pop(EPOCH_QUALIFIER, None):
-        version = f"{epoch}:{version}"
+    epoch, version = split_epoch(package)
+    if epoch:
+        qualifiers[EPOCH_QUALIFIER] = epoch
     purl = package._replace(version=version, qualifiers=qualifiers)
     return FindingKey(id=key.id, component=purl.to_string())
 

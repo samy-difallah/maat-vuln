@@ -12,6 +12,7 @@ from maat_vuln.models.finding import (
     VulnId,
     merge_findings,
     parse_purl,
+    split_epoch,
 )
 from maat_vuln.models.input import SCHEMA_VERSION, FindingsInput
 from maat_vuln.models.report import (
@@ -75,4 +76,5 @@ __all__ = [
     "VulnId",
     "merge_findings",
     "parse_purl",
+    "split_epoch",
 ]
