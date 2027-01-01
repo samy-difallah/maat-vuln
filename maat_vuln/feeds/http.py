@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 class FetchError(Exception):
-    """Request still failing after the last retry."""
+    """Request that could not be sent or got no usable answer."""
 
 
 def _is_retryable(response: httpx.Response) -> bool:
@@ -63,16 +63,35 @@ class HttpClient:
     """Async HTTP client shared by every feed request of a run."""
 
     def __init__(self, concurrency: int = DEFAULT_CONCURRENCY) -> None:
-        """Create the client; ``concurrency`` caps requests per host."""
+        """Create the client; ``concurrency`` caps requests per host.
+
+        Raises:
+            ValueError: ``concurrency`` is below 1.
+            FetchError: the proxy or certificate settings of the
+                environment are unusable.
+        """
         if concurrency < 1:
             raise ValueError("concurrency must be at least 1")
         self._concurrency = concurrency
         self._semaphores: dict[str, asyncio.Semaphore] = {}
-        self._client = httpx.AsyncClient(
-            headers={"User-Agent": USER_AGENT},
-            timeout=httpx.Timeout(READ_TIMEOUT, connect=CONNECT_TIMEOUT),
-            follow_redirects=True,
-        )
+        try:
+            self._client = httpx.AsyncClient(
+                headers={"User-Agent": USER_AGENT},
+                timeout=httpx.Timeout(READ_TIMEOUT, connect=CONNECT_TIMEOUT),
+                follow_redirects=True,
+            )
+        # httpx reads the environment here: ImportError is a SOCKS proxy
+        # without socksio, OSError an unreadable certificate file.
+        except (
+            ImportError,
+            OSError,
+            ValueError,
+            httpx.InvalidURL,
+        ) as error:
+            raise FetchError(
+                "unusable proxy or certificate settings in the environment"
+                f" (ALL_PROXY, HTTPS_PROXY, SSL_CERT_FILE…): {error}"
+            ) from error
 
     async def __aenter__(self) -> Self:
         """Return the client, to be closed on exit."""
@@ -115,8 +134,9 @@ class HttpClient:
     ) -> httpx.Response:
         """Send a request, retrying transient failures.
 
-        Transport errors, HTTP 429 and 5xx are retried; any other
-        response is returned as is, for the caller to interpret.
+        Transport errors, undecodable answers, redirect loops, HTTP 429
+        and 5xx are retried; any other response is returned as is, for
+        the caller to interpret.
 
         Raises:
             FetchError: the last attempt still failed.
@@ -133,7 +153,7 @@ class HttpClient:
                     response = await self._client.request(
                         method, url, params=params, json=json
                     )
-            except httpx.TransportError as error:
+            except httpx.RequestError as error:
                 failure = error
             else:
                 logger.debug(

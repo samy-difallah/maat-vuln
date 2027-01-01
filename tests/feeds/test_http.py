@@ -3,6 +3,7 @@
 import asyncio
 import json
 import random
+import sys
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 
@@ -114,7 +115,12 @@ async def test_retry_after_http_date(respx_mock, delays, zone):
 
 @pytest.mark.parametrize(
     "outcome",
-    [httpx.ConnectTimeout("timed out"), httpx.Response(500)],
+    [
+        httpx.ConnectTimeout("timed out"),
+        httpx.DecodingError("incorrect header check"),
+        httpx.TooManyRedirects("redirect loop"),
+        httpx.Response(500),
+    ],
 )
 async def test_gives_up_after_max_attempts(respx_mock, delays, outcome):
     """A failure on every attempt raises FetchError, chained to it."""
@@ -153,6 +159,24 @@ def test_concurrency_must_be_positive():
     """A zero cap would block every request forever."""
     with pytest.raises(ValueError, match="concurrency"):
         HttpClient(concurrency=0)
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "reason"),
+    [
+        ("ALL_PROXY", "socks5://127.0.0.1:1", "socksio"),
+        ("ALL_PROXY", "ftp://127.0.0.1:1", "Unknown scheme"),
+        ("ALL_PROXY", "http://127.0.0.1:port", "Invalid port"),
+        ("SSL_CERT_FILE", "/nonexistent.pem", "No such file"),
+    ],
+)
+def test_unusable_environment(monkeypatch, variable, value, reason):
+    """Settings httpx refuses raise FetchError, with the reason."""
+    # Without socksio, even where it is installed.
+    monkeypatch.setitem(sys.modules, "socksio", None)
+    monkeypatch.setenv(variable, value)
+    with pytest.raises(FetchError, match=reason):
+        HttpClient()
 
 
 async def test_post_sends_json_and_retries(respx_mock, delays):

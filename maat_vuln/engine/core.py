@@ -141,6 +141,8 @@ async def aprioritize(
     fixed; a suppressed finding keeps the priority the policy gives it.
 
     Raises:
+        FetchError: CVSS lookups are needed, but the proxy or certificate
+            settings of the environment are unusable.
         SnapshotError: a feed file of the snapshot is missing or altered,
             or its CVSS cache cannot be read or written.
     """
@@ -284,6 +286,8 @@ def prioritize(
 
     Raises:
         RuntimeError: called from a running event loop.
+        FetchError: CVSS lookups are needed, but the proxy or certificate
+            settings of the environment are unusable.
         SnapshotError: a feed file of the snapshot is missing or altered,
             or its CVSS cache cannot be read or written.
     """

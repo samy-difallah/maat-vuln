@@ -21,6 +21,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 # Trimmed copy of the real file, gzipped as it is served.
 SCORES = gzip.compress((FIXTURES / "epss.csv").read_bytes())
+GZIP_HEADER_SIZE = 10
 HEADER = "#model_version:v2026.06.15,score_date:2026-10-22T12:00:12Z\n"
 
 
@@ -54,6 +55,7 @@ async def test_fetch_returns_raw_scores(respx_mock):
         (200, scores(HEADER + "cve,percentile,epss\n")),
         (200, scores(HEADER + "cve,epss,percentile\nCVE-2024-0001,2,0.5\n")),
         (200, SCORES[:-8]),
+        (200, SCORES[:GZIP_HEADER_SIZE] + b"\xff" * 20),
     ],
     ids=[
         "status",
@@ -63,6 +65,7 @@ async def test_fetch_returns_raw_scores(respx_mock):
         "columns",
         "probability",
         "truncated",
+        "corrupt",
     ],
 )
 async def test_fetch_rejects_bad_answer(respx_mock, status, body):

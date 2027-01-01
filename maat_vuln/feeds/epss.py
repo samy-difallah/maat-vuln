@@ -7,6 +7,7 @@ as is in the snapshot; signals are then read back from that file.
 import csv
 import gzip
 import io
+import zlib
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
@@ -47,7 +48,7 @@ def _read(
     """
     try:
         text = gzip.decompress(content).decode()
-    except (OSError, EOFError, UnicodeDecodeError) as error:
+    except (OSError, EOFError, zlib.error, UnicodeDecodeError) as error:
         raise ValueError("not a gzipped UTF-8 file") from error
     comment, _, body = text.partition("\n")
     if not comment.startswith(COMMENT_PREFIX):
