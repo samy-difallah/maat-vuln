@@ -86,7 +86,7 @@ Findings with the same pivot ID and component key are merged into one decision, 
 - Aliases, CVSS values and sources are combined.
 - The first component is kept, with its package URL as written.
 
-Package URLs are compared in their canonical form (`pkg:pypi/Django` is `pkg:pypi/django`), without what tools write differently for the same package: the `distro` and `upstream` qualifiers, and the `v` of Go versions. Any other difference counts: the same package for two architectures gives two decisions.
+Package URLs are compared in their canonical form (`pkg:pypi/Django` is `pkg:pypi/django`), without what tools write differently for the same package: the `distro` and `upstream` qualifiers, and the `v` of Go versions. A Debian epoch is the same as a qualifier (`?epoch=1`) or in the version (`1:`). Any other difference counts: the same package for two architectures gives two decisions.
 
 This is what lets several scanners, or a scanner and a hand-written document, be ranked together: each decision lists in `sources` every tool that reported it.
 

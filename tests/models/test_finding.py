@@ -202,6 +202,11 @@ def on_purls(*purls):
             "pkg:rpm/redhat/gawk@5.1.0-6.el9?arch=x86_64&distro=rhel-9.1"
             "&upstream=gawk-5.1.0-6.el9.src.rpm",
         ),
+        # Debian epoch: a qualifier for Trivy, in the version for Grype.
+        (
+            "pkg:deb/debian/login@4.13-1%2Bb1?arch=amd64&epoch=1",
+            "pkg:deb/debian/login@1%3A4.13-1%2Bb1?arch=amd64",
+        ),
         ("pkg:golang/stdlib@v1.27.0", "pkg:golang/stdlib@1.27.0"),
         ("pkg:pypi/Django@4.2", "pkg:pypi/django@4.2"),
     ],
@@ -218,6 +223,7 @@ def test_merge_same_package_across_tools(first, second):
     [
         ("pkg:deb/debian/a@1?arch=amd64", "pkg:deb/debian/a@1?arch=arm64"),
         ("pkg:deb/debian/a@1", "pkg:deb/ubuntu/a@1"),
+        ("pkg:deb/debian/a@1?epoch=1", "pkg:deb/debian/a@1"),
         ("pkg:npm/a@v1", "pkg:npm/a@1"),
         ("pkg:golang/a@v1.0.0", "pkg:golang/a"),
         ("not a purl", "Not a purl"),

@@ -22,6 +22,7 @@ GO_VERSION_PREFIX = "v"
 # They describe where a package comes from, each tool in its own way, not
 # which package it is.
 IGNORED_QUALIFIERS = frozenset({"distro", "upstream"})
+EPOCH_QUALIFIER = "epoch"
 
 
 def _check_cve(vuln_id: str) -> str:
@@ -186,8 +187,12 @@ def _merge_key(finding: Finding) -> FindingKey:
         for name, value in package.qualifiers.items()
         if name not in IGNORED_QUALIFIERS
     }
-    purl = package._replace(qualifiers=qualifiers).to_string()
-    return FindingKey(id=key.id, component=purl)
+    version = package.version
+    # Trivy writes a Debian epoch as a qualifier, Grype in the version.
+    if epoch := qualifiers.pop(EPOCH_QUALIFIER, None):
+        version = f"{epoch}:{version}"
+    purl = package._replace(version=version, qualifiers=qualifiers)
+    return FindingKey(id=key.id, component=purl.to_string())
 
 
 def merge_findings(findings: Iterable[Finding]) -> list[Finding]:
