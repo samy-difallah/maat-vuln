@@ -16,7 +16,6 @@ from pydantic import JsonValue, ValidationError
 from rich.console import Console
 from rich.text import Text
 
-from maat_vuln.adapters import FormatError
 from maat_vuln.engine import fetch_snapshot
 from maat_vuln.feeds import FetchError
 from maat_vuln.models import PRIORITIES, Priority, VexStatement
@@ -41,9 +40,9 @@ PRIORITY_STYLES = {
 }
 UNSCORED = "unscored"
 FETCH_STATUS = "Fetching the KEV and EPSS feeds…"
-# Age past which reusing the latest snapshot warns, unless --max-age;
+# Hours past which reusing the latest snapshot warns, unless --max-age;
 # stale_after in maat.toml replaces it, through ctx.meta under this key.
-STALE_AFTER = timedelta(hours=24)
+STALE_AFTER = 24
 STALE_AFTER_KEY = "maat_vuln.stale_after"
 HOUR = timedelta(hours=1)
 # Name of Click's ParameterSource for a value typed on the command line.
@@ -111,6 +110,8 @@ def message(error: Exception) -> str:
             f"invalid input, not {error.encoding.upper()} text:"
             f" {error.reason} at position {error.start}"
         )
+    if isinstance(error, RecursionError):
+        return "nested too deeply"
     if not isinstance(error, ValidationError):
         return str(error)
     # Pydantic's own text spans lines, with its error types and doc URLs.
@@ -231,16 +232,15 @@ def read_document[T](
     """Parse a JSON document and read what it holds with ``load``.
 
     Raises:
-        DocumentError: the document is not UTF-8 or not JSON, or
-            ``load`` finds it invalid or in no supported format.
+        DocumentError: the document is not UTF-8 or not JSON, holds a
+            number or a nesting too large to read, or ``load`` finds it
+            invalid or in no supported format.
     """
     try:
         return load(json.loads(read_text(document)))
-    except (
-        ValidationError,
-        FormatError,
-        json.JSONDecodeError,
-    ) as error:
+    # ValueError covers JSONDecodeError, FormatError, ValidationError and
+    # an integer of more digits than Python converts.
+    except (ValueError, RecursionError) as error:
         msg = f"{document.name}: {message(error)}"
         raise DocumentError(msg) from error
 
@@ -334,7 +334,8 @@ def resolve_snapshot(
     logger.info("Looking for the latest snapshot in %s", root)
     if (snapshot := latest_snapshot(root)) is not None:
         age = datetime.now(UTC) - snapshot.manifest.created_at
-        if max_age is not None and age >= max_age * HOUR:
+        # Any number of hours compares; a timedelta of them may overflow.
+        if max_age is not None and age / HOUR >= max_age:
             logger.info(
                 "The latest snapshot is %d hours old, not younger than"
                 " --max-age: fetching a new one",
@@ -346,7 +347,7 @@ def resolve_snapshot(
             snapshot.manifest.snapshot_id,
             timestamp(snapshot.manifest.created_at),
         )
-        stale = age > ctx.meta[STALE_AFTER_KEY]
+        stale = age / HOUR > ctx.meta[STALE_AFTER_KEY]
         if max_age is None and stale and not quiet:
             typer.echo(
                 # A blank line first, as the report starts with one.

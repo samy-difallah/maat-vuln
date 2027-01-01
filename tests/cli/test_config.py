@@ -105,7 +105,7 @@ def test_max_age(runner, snapshot, config, aged, feeds):
 
 
 @pytest.mark.parametrize(
-    ("stale_after", "warned"), [(None, True), (48, False)]
+    ("stale_after", "warned"), [(None, True), (48, False), (10**12, False)]
 )
 def test_stale_after(runner, config, aged, stale_after, warned):
     """``stale_after`` sets the age of the stale snapshot warning."""
@@ -152,6 +152,7 @@ def test_missing_config_option_file(runner, config):
         ("max_age = 0\n", "max_age: Input should be greater than 0"),
         ('format = "xml"\n', "format: Input should be 'table' or 'json'"),
         ("format =\n", "Invalid value (at line 1, column 9)"),
+        (f"format = {'[' * 100_000}", "nested too deeply"),
     ],
 )
 def test_invalid(runner, config, text, error):
