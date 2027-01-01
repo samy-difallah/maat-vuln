@@ -114,7 +114,12 @@ async def test_retry_after_http_date(respx_mock, delays, zone):
 
 @pytest.mark.parametrize(
     "outcome",
-    [httpx.ConnectTimeout("timed out"), httpx.Response(500)],
+    [
+        httpx.ConnectTimeout("timed out"),
+        httpx.DecodingError("incorrect header check"),
+        httpx.TooManyRedirects("redirect loop"),
+        httpx.Response(500),
+    ],
 )
 async def test_gives_up_after_max_attempts(respx_mock, delays, outcome):
     """A failure on every attempt raises FetchError, chained to it."""

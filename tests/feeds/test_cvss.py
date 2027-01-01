@@ -86,10 +86,12 @@ async def test_lookup_batches_cves(respx_mock):
     "answer",
     [
         httpx.ConnectError("unreachable"),
+        httpx.DecodingError("incorrect header check"),
+        httpx.TooManyRedirects("redirect loop"),
         httpx.Response(400, json={"message": "invalid payload"}),
         httpx.Response(200, text="<html>maintenance</html>"),
     ],
-    ids=["transport", "status", "not-json"],
+    ids=["transport", "decoding", "redirects", "status", "not-json"],
 )
 async def test_failed_batch_left_out(respx_mock, monkeypatch, answer):
     """No CVE of a failed batch is in the result, to be retried later."""

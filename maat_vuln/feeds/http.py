@@ -115,8 +115,9 @@ class HttpClient:
     ) -> httpx.Response:
         """Send a request, retrying transient failures.
 
-        Transport errors, HTTP 429 and 5xx are retried; any other
-        response is returned as is, for the caller to interpret.
+        Transport errors, undecodable answers, redirect loops, HTTP 429
+        and 5xx are retried; any other response is returned as is, for
+        the caller to interpret.
 
         Raises:
             FetchError: the last attempt still failed.
@@ -133,7 +134,7 @@ class HttpClient:
                     response = await self._client.request(
                         method, url, params=params, json=json
                     )
-            except httpx.TransportError as error:
+            except httpx.RequestError as error:
                 failure = error
             else:
                 logger.debug(
