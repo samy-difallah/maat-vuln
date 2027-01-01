@@ -4,7 +4,7 @@ A field left at ``MISSING`` was not computed and is dropped on dump; a
 ``None`` field was looked up without result and is dumped as ``null``.
 """
 
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -22,9 +22,21 @@ Probability = Annotated[float, Field(ge=0, le=1)]
 
 SHA256_PATTERN = r"^[0-9a-f]{64}$"
 
-UtcDatetime = Annotated[
-    AwareDatetime, AfterValidator(lambda value: value.astimezone(UTC))
-]
+
+def _to_utc(value: datetime) -> datetime:
+    """Convert a moment to UTC.
+
+    Raises:
+        ValueError: its UTC date is before year 1 or after year 9999.
+    """
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as error:
+        msg = "date out of range in UTC"
+        raise ValueError(msg) from error
+
+
+UtcDatetime = Annotated[AwareDatetime, AfterValidator(_to_utc)]
 
 
 class OutputModel(BaseModel):

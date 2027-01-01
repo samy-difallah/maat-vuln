@@ -374,6 +374,14 @@ def test_fetch_failure(runner, respx_mock, epss):
     assert result.stderr.startswith("Error: ")
 
 
+def test_unusable_proxy(runner, snapshot, monkeypatch):
+    """A proxy setting httpx refuses fails with a message."""
+    monkeypatch.setenv("ALL_PROXY", "ftp://127.0.0.1:1")
+    result = runner.invoke(app, ["rank", XZ])
+    assert result.exit_code == 1
+    assert result.stderr.startswith("Error: unusable proxy")
+
+
 def in_order(lines, prefixes):
     """Tell whether lines start with the prefixes in order, gaps allowed."""
     remaining = iter(lines)
@@ -525,6 +533,7 @@ def test_stale_snapshot(runner, aged):
         (["-q"], 30),
         (["--snapshot", "{id}"], 30),
         (["--max-age", "48"], 30),
+        (["--max-age", str(10**12)], 30),
     ],
 )
 def test_no_stale_warning(runner, snapshot, aged, args, hours):
@@ -643,6 +652,26 @@ def test_invalid_input_among_several(runner, snapshot, tmp_path):
     )
     assert result.exit_code == 1
     assert result.stderr.startswith(f"Error: {broken}: invalid JSON input: ")
+
+
+@pytest.mark.parametrize("option", ["--input", "--vex"])
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("[" * 200_000 + "]" * 200_000, "nested too deeply"),
+        ("9" * 5000, "Exceeds the limit (4300 digits)"),
+    ],
+    ids=["nesting", "digits"],
+)
+def test_input_too_large_to_parse(
+    runner, snapshot, tmp_path, option, text, reason
+):
+    """Nesting or an integer beyond Python's limits fails cleanly."""
+    document = tmp_path / "extreme.json"
+    document.write_text(text)
+    result = runner.invoke(app, ["rank", option, str(document), IN_KEV])
+    assert result.exit_code == 1
+    assert result.stderr.startswith(f"Error: {document}: {reason}")
 
 
 @pytest.mark.parametrize("option", ["--input", "--vex"])

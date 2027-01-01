@@ -85,6 +85,15 @@ def test_naive_generated_at_is_rejected():
         make_report(generated_at=datetime(2026, 10, 19, 12))
 
 
+@pytest.mark.parametrize(
+    "moment", ["9999-12-31T23:59:59-01:00", "0001-01-01T00:00:00+01:00"]
+)
+def test_generated_at_out_of_range_in_utc_is_rejected(moment):
+    """A timestamp that leaves years 1 to 9999 in UTC is invalid."""
+    with pytest.raises(ValidationError, match="date out of range in UTC"):
+        make_report(generated_at=moment)
+
+
 @pytest.mark.parametrize("snapshot_id", ["a" * 63, "A" * 64, "g" * 64])
 def test_bad_snapshot_id_is_rejected(snapshot_id):
     """Snapshot IDs are lowercase SHA-256 hex digests."""

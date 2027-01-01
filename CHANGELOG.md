@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.4.3 - 2027-01-01
+
+### Bug fixes
+
+- **feeds**: Report network and proxy errors instead of crashing (#107)
+- **cli**: Report extreme values instead of crashing (#108)
+- **vex**: Resolve CSAF relationships in any order (#109)
+
 ## 0.4.2 - 2027-01-01
 
 ### Bug fixes

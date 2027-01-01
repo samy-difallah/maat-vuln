@@ -49,7 +49,7 @@ Other statuses (`affected`, `under_investigation`, `exploitable`, `in_triage`, C
 ### CSAF
 
 - **Vulnerability IDs**: the vulnerability's `cve` and the `text` of each of its `ids`, normalized as finding IDs are (uppercase). A vulnerability with neither is ignored, with a warning on stderr.
-- **Products**: each product ID of the status, looked up in the `product_tree` (`branches`, `full_product_names` and `relationships`) for its `product_identification_helper.purl`. A relationship product without a purl of its own, such as a package as a component of a platform, takes the purl of its `product_reference`. A product without a purl is ignored, with a warning on stderr.
+- **Products**: each product ID of the status, looked up in the `product_tree` (`branches`, `full_product_names` and `relationships`) for its `product_identification_helper.purl`. A relationship product without a purl of its own, such as a package as a component of a platform, takes the purl of its `product_reference`, which may be another relationship. A product without a purl is ignored, with a warning on stderr.
 - **Justification and impact statement**: the `label` of the flag that names the product, directly or through a product group, and the `details` of the `impact` threat that names it, as published.
 - **Timestamp**: the document's `tracking.current_release_date`.
 
