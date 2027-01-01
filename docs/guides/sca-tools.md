@@ -46,7 +46,7 @@ Vendor advisory IDs (`VendorIDs`) are not kept as aliases, since one advisory of
 
 ### Grype
 
-A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cover several CVEs. Grype lists each CVE as a related vulnerability with its own CVSS values, so Maat splits such a match into one finding per CVE, each with its own CVSS.
+A match on a distribution advisory, such as an Amazon Linux `ALAS-…`, can cover several CVEs. Grype lists each CVE as a related vulnerability with its own CVSS values, so Maat splits such a match into one finding per CVE, each with its own CVSS and with the advisory ID as an alias.
 
 ### OSV-Scanner
 

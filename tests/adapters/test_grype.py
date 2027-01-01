@@ -72,8 +72,8 @@ def test_findings(findings):
                 purl="pkg:npm/axios@0.21.1", name="axios", version="0.21.1"
             ),
         ),
-        ("CVE-2024-2398", [], CURL),
-        ("CVE-2024-2004", [], CURL),
+        ("CVE-2024-2398", ["ALAS2023-2024-571"], CURL),
+        ("CVE-2024-2004", ["ALAS2023-2024-571"], CURL),
     ]
 
 
@@ -139,6 +139,21 @@ def test_advisory_with_one_cve_is_not_split(adapter):
         "CVE-2024-0001",
         ["ALAS-2024-001", "GHSA-AAAA-BBBB-CCCC"],
     )
+
+
+def test_split_advisory_keeps_its_other_ids(adapter):
+    """Each CVE of a split advisory has all its non-CVE IDs as aliases."""
+    findings = adapter.parse(
+        _match(
+            "ALAS-2024-001",
+            ["CVE-2024-0001", "GHSA-AAAA-BBBB-CCCC", "CVE-2024-0002"],
+        )
+    )
+    aliases = ["ALAS-2024-001", "GHSA-AAAA-BBBB-CCCC"]
+    assert [(f.id, f.aliases) for f in findings] == [
+        ("CVE-2024-0001", aliases),
+        ("CVE-2024-0002", aliases),
+    ]
 
 
 def test_cve_match_is_not_split(adapter):
