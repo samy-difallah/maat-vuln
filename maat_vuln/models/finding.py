@@ -17,6 +17,8 @@ from pydantic import (
 CVE_PREFIX = "CVE-"
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}")
 
+PURL_PREFIX = "pkg:"
+BOM_LINK_PREFIX = "urn:cdx:"
 GO_PURL_TYPE = "golang"
 GO_VERSION_PREFIX = "v"
 # They describe where a package comes from, each tool in its own way, not
@@ -74,6 +76,18 @@ def split_epoch(package: PackageURL) -> tuple[str | None, str | None]:
     if match := EPOCH_PATTERN.fullmatch(package.version or ""):
         return match[1], match[2]
     return package.qualifiers.get(EPOCH_QUALIFIER), package.version
+
+
+def purl_from_ref(ref: str) -> str | None:
+    """Read the purl a CycloneDX ref holds, ``None`` when it has none.
+
+    The ref is itself a purl, or a BOM-Link whose bom-ref part is one,
+    as Syft and cdxgen write.
+    """
+    if ref.startswith(BOM_LINK_PREFIX):
+        # The first "#" ends the BOM-Link; a purl subpath may hold more.
+        ref = ref.partition("#")[2]
+    return ref if ref.startswith(PURL_PREFIX) else None
 
 
 class Component(BaseModel):
